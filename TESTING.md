@@ -1,6 +1,14 @@
 # Testing Device Monitor
 
-## Results on 28 December 2026
+## Login transition update
+
+The [login update](https://github.com/saiprasadprusty2004/device-monitor/commit/dcec7b6465b9534231ec34c4cc15d166a701a7ef) passed 34 API tests, 9 integration tests, 15 browser tests and all 33 assertions in 19 Postman requests. The run finished with no failures. See the [latest verification log](docs/login-test-run.txt).
+
+The login transition lasts 655 ms including the initial 100 ms confirmation. The light and dark checks inspect both animation starts, verify the background against the selected theme and check that the model has rendered. Reduced motion bypasses the transition.
+
+In a separate hosted check in headless Chrome, the longest observed requestAnimationFrame gap after the initial hold was 7 ms on the light desktop view and 14 ms on the dark mobile viewport. Both runs ended with an active 3D fan and no JavaScript errors. These timings are a sample from one computer using software WebGL. They do not guarantee a frame rate on other devices.
+
+## Original deployment results on 28 December 2026
 
 **The full `npm run test:all` run exited successfully.** All 58 automated tests passed. Newman also completed all 19 Postman requests and 33 assertions. There were no failed or skipped checks in the full run.
 
