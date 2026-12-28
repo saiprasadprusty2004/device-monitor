@@ -265,11 +265,11 @@ main.loginArea {
   }
   .zooming .loginCard {
     transform-origin: 28% 50%;
-    animation: approachMonitor 375ms cubic-bezier(0.42, 0, 0.67, 0.8) both;
+    animation: approachMonitor 400ms cubic-bezier(0.42, 0, 0.67, 0.8) both;
   }
   .zooming .loginCard form,
   .zooming header {
-    animation: fadeControls 180ms ease-in both;
+    animation: fadeControls 145ms ease-in 100ms both;
   }
   .openingView {
     animation: openMonitor 510ms cubic-bezier(0.2, 0.72, 0.25, 1) 145ms both;
@@ -281,11 +281,13 @@ main.loginArea {
   }
 }
 @keyframes approachMonitor {
-  from {
+  /* Keep the confirmation still while the browser composites both layers. */
+  0%,
+  25% {
     transform: scale(1);
     opacity: 1;
   }
-  35% {
+  42% {
     opacity: 1;
   }
   to {
