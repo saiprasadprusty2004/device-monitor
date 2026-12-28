@@ -1,0 +1,346 @@
+.loginShell {
+  display: flex;
+  flex-direction: column;
+  min-height: 100dvh;
+}
+main.loginArea {
+  align-items: center;
+  display: grid;
+  flex: 1;
+  place-items: center;
+  grid-template-columns: 1fr;
+  padding: 36px 20px;
+  margin: 0;
+  background: radial-gradient(#81868239 0.7px, transparent 0.95px) center/16px
+    16px;
+}
+.loginCard {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  display: grid;
+  grid-template-columns: 0.92fr 1.08fr;
+  width: min(810px, 100%);
+  padding: 10px;
+  box-shadow:
+    0 10px 42px #191f1810,
+    0 1px 4px #1113;
+  border-radius: 22px;
+  overflow: hidden;
+}
+.instrument {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  overflow: hidden;
+  background: linear-gradient(150deg, #323431, #1b1d1b);
+  border-radius: 14px;
+  box-shadow: inset 0 0 0 2px #1415138c;
+  color: #dddeda;
+  font: 12px var(--mono);
+  letter-spacing: 0.08em;
+}
+.instrument > div {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 23px 24px;
+}
+.instrument span {
+  margin-right: auto;
+}
+.instrument i {
+  display: block;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #52544f;
+  box-shadow: inset 0 1px 2px #12131288;
+}
+.instrument i:first-of-type {
+  background: var(--orange);
+  box-shadow: 0 0 10px #ff5d1277;
+}
+.instrument b {
+  color: var(--orange);
+  font-size: 16px;
+  letter-spacing: -1px;
+}
+.instrument svg {
+  width: 100%;
+  height: auto;
+}
+.instrument .trace {
+  animation: scan 3.3s linear infinite;
+}
+@keyframes scan {
+  to {
+    stroke-dashoffset: -100;
+  }
+}
+.loginCard form {
+  padding: 38px 48px;
+  align-self: center;
+}
+.loginCard h2 {
+  font-size: 32px;
+  letter-spacing: -1.4px;
+  margin: 16px 0 30px;
+}
+.lockMark {
+  width: 40px;
+  height: 40px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  display: grid;
+  place-items: center;
+  background: var(--control, #f0f1ec);
+}
+.loginCard label {
+  display: block;
+  margin-top: 18px;
+  font-size: 13px;
+  color: var(--ink);
+}
+.loginCard input {
+  margin-top: 8px;
+  height: 45px;
+  width: 100%;
+  padding: 0 12px;
+  background: var(--control, #f7f8f5);
+  color: var(--ink);
+  border: 1px solid var(--rim, var(--line));
+  border-radius: 8px;
+  font:
+    15px Inter,
+    Arial,
+    sans-serif;
+}
+.loginCard input:focus {
+  outline: 2px solid var(--orange);
+  outline-offset: 2px;
+}
+.passwordField {
+  position: relative;
+}
+.loginCard label[for="password"] {
+  margin-bottom: 0;
+}
+.passwordField input {
+  padding-right: 40px;
+}
+.passwordField button {
+  position: absolute;
+  right: 2px;
+  bottom: 2px;
+  color: var(--muted);
+  height: 41px;
+  width: 41px;
+}
+.passwordField svg {
+  width: 17px;
+  height: 17px;
+}
+.loginCard .primary {
+  margin-top: 26px;
+  width: 100%;
+  height: 45px;
+  justify-content: space-between;
+  padding: 0 16px;
+}
+.loginCard [role="alert"] + .primary {
+  margin-top: 3px;
+}
+@media (max-width: 720px) {
+  .loginCard {
+    grid-template-columns: 1fr;
+    max-width: 422px;
+  }
+  .instrument {
+    height: 122px;
+    position: relative;
+  }
+  .instrument svg {
+    position: absolute;
+    top: 50%;
+    transform: translateY(-50%);
+    right: 0;
+    width: 62%;
+  }
+  .instrument div {
+    font-size: 10px;
+    padding: 14px;
+  }
+  .instrument b,
+  .instrument i {
+    display: none;
+  }
+  .loginCard form {
+    padding: 24px 15px 17px;
+  }
+  .loginCard h2 {
+    font-size: 27px;
+    margin: 0 0 15px;
+  }
+  .lockMark {
+    display: none;
+  }
+}
+@media (max-width: 490px) {
+  header .tools {
+    gap: 6px;
+  }
+  header .tools .square {
+    height: 33px;
+    width: 31px;
+    min-width: 0;
+  }
+  header .tools .primary {
+    padding: 0 9px;
+  }
+}
+@media (max-width: 398px) {
+  header .tools .primary svg {
+    display: none;
+  }
+  .brand {
+    gap: 6px;
+  }
+  .brand h1 {
+    font-size: 16px;
+  }
+}
+@media (max-width: 355px) {
+  header .tools .primary {
+    font-size: 12px;
+    padding: 0 6px;
+  }
+  .brand h1 {
+    font-size: 14px;
+  }
+  .brand img {
+    width: 18px;
+  }
+}
+/* The waveform travels to the centre of the viewport before the live view opens. */
+@media (prefers-reduced-motion: no-preference) {
+  .loginShell.zooming {
+    overflow: clip;
+    pointer-events: none;
+  }
+  .zooming .loginArea::before {
+    content: "";
+    position: fixed;
+    inset: 0;
+    background:
+      radial-gradient(#858e8245 1px, transparent 1.2px) center/18px 18px,
+      #222522;
+    animation: dimLogin 240ms ease-in 60ms both;
+  }
+  .zooming .loginCard {
+    animation:
+      approachMonitor 910ms both,
+      fadePanel 200ms ease-out 145ms both;
+    will-change: transform;
+  }
+  .zooming .instrument svg {
+    overflow: visible;
+  }
+  .zooming .instrument i {
+    animation: linked 140ms both;
+  }
+  .zooming .instrument i:last-child {
+    animation-delay: 85ms;
+  }
+  .zooming .instrument .trace {
+    animation: scan 365ms ease-out forwards;
+    stroke-dasharray: 19 81;
+  }
+  .zooming .instrument svg > circle {
+    transform-origin: center;
+    animation: signalPulse 580ms cubic-bezier(0.22, 0.72, 0.22, 1) both;
+  }
+  .zooming .loginCard form {
+    animation: fadeControls 195ms ease-in 55ms both;
+  }
+  .zooming .lockMark {
+    color: var(--green);
+  }
+  .zooming .loginCard .primary {
+    opacity: 1;
+  }
+  .openingView {
+    position: fixed;
+    inset: 0;
+    z-index: 30;
+    background: #f3f3f0;
+    overflow: hidden;
+    animation: openMonitor 585ms cubic-bezier(0.2, 0.77, 0.28, 1) 355ms both;
+  }
+  [data-theme="dark"] .openingView {
+    background: #161817;
+  }
+}
+@keyframes dimLogin {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@keyframes fadePanel {
+  to {
+    background-color: transparent;
+    border-color: transparent;
+    box-shadow: none;
+  }
+}
+@keyframes approachMonitor {
+  0%,
+  9% {
+    transform: translate(0, 0) scale(1);
+    animation-timing-function: cubic-bezier(0.45, 0, 0.25, 1);
+  }
+  49% {
+    transform: translate(var(--pan-x), var(--pan-y)) scale(1.65);
+    animation-timing-function: ease-out;
+  }
+  100% {
+    transform: translate(var(--pan-x), var(--pan-y)) scale(2.65);
+  }
+}
+@keyframes linked {
+  to {
+    background: #67e498;
+    box-shadow: 0 0 9px #68ea92aa;
+  }
+}
+@keyframes signalPulse {
+  to {
+    transform: scale(1.5);
+    opacity: 0.9;
+    stroke: #ff7528;
+  }
+}
+@keyframes fadeControls {
+  to {
+    opacity: 0;
+    transform: translateX(16px);
+  }
+}
+@keyframes openMonitor {
+  from {
+    clip-path: circle(0% at 50% 50%);
+    transform: scale(0.86);
+  }
+  to {
+    clip-path: circle(72% at 50% 50%);
+    transform: scale(1);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .instrument .trace {
+    animation: none;
+    visibility: hidden;
+  }
+}

@@ -1,0 +1,515 @@
+{
+  "info": {
+    "name": "Device Monitor · local walkthrough",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    "description": "Run in order with the local environment. Creates a simulated workstation and imports a compatible device. The offline check waits 7 seconds."
+  },
+  "item": [
+    {
+      "name": "Health",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/api/health",
+        "header": []
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "const value = pm.response.json();",
+              "pm.test(\"Database connected\",()=>pm.expect(value.ok).to.be.true);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Log in",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/api/login",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"username\":\"{{username}}\",\"password\":\"{{password}}\"}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\",()=>pm.response.to.have.status(200));",
+              "pm.test(\"Session cookie\",()=>pm.expect(pm.response.headers.get(\"Set-Cookie\")).to.include(\"HttpOnly\"));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "List devices",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/api/devices",
+        "header": []
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "const value = pm.response.json();",
+              "pm.test(\"Inventory available\",()=>pm.expect(value.devices).to.be.an(\"array\").that.is.not.empty);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Reject invalid hardware",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/api/devices",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"name\": \"Bad example\",\n  \"type\": \"Server\",\n  \"cores\": 0,\n  \"ram\": 32,\n  \"vram\": 8\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 400\", () => pm.response.to.have.status(400));",
+              "const value = pm.response.json();"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Create simulator",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/api/devices",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"name\": \"PM {{$guid}}\",\n  \"type\": \"Workstation\",\n  \"cores\": 8,\n  \"ram\": 32,\n  \"vram\": 12\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 201\", () => pm.response.to.have.status(201));",
+              "const value = pm.response.json();",
+              "pm.environment.set(\"deviceId\", value.id);",
+              "pm.test(\"New device online\",()=>pm.expect(value.status).to.equal(\"online\"));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Read telemetry",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/api/devices/{{deviceId}}",
+        "header": []
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "const value = pm.response.json();",
+              "pm.test(\"GPU units match\",()=>pm.expect(value.metrics.gpuMs).to.equal(value.metrics.gpu * 10));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Read graph samples",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/api/devices/{{deviceId}}/history?minutes=1",
+        "header": []
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "setTimeout(() => {}, 3000);"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "const value = pm.response.json();",
+              "pm.test(\"CPU sampled\",()=>pm.expect(value.data.cpu).to.be.an(\"array\").that.is.not.empty);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Pause heartbeat",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/api/devices/{{deviceId}}/heartbeat",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"paused\": true\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "const value = pm.response.json();",
+              "pm.test(\"Paused\",()=>pm.expect(value.paused).to.be.true);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Wait seven seconds and confirm outage",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/api/devices/{{deviceId}}",
+        "header": []
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "setTimeout(() => {}, 7000);"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "const value = pm.response.json();",
+              "pm.test(\"Offline without stale readings\",()=>{pm.expect(value.status).to.equal(\"offline\");pm.expect(value.metrics).to.equal(null);});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Resume heartbeat",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/api/devices/{{deviceId}}/heartbeat",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"paused\": false\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "const value = pm.response.json();",
+              "pm.test(\"Recovered\",()=>pm.expect(value.status).to.equal(\"online\"));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Verify event order",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/api/devices/{{deviceId}}/events",
+        "header": []
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "const value = pm.response.json();",
+              "pm.test(\"One recovery and one outage\",()=>pm.expect(value.map(e=>e.kind)).to.eql([\"recovered\",\"offline\",\"created\"]));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Discover Prometheus devices",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/api/discovery",
+        "header": []
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "const value = pm.response.json();",
+              "pm.environment.set(\"importId\",value.length ? value[0].id : \"relay-07\");",
+              "pm.test(\"Inventory returned\",()=>pm.expect(value).to.be.an(\"array\"));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Import device",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/api/import",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"id\": \"{{importId}}\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "const value = pm.response.json();",
+              "pm.test(\"Existing source ID\",()=>pm.expect(value.id).to.equal(pm.environment.get(\"importId\")));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Repeat import safely",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/api/import",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"id\": \"{{importId}}\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "const value = pm.response.json();",
+              "pm.test(\"Existing source ID\",()=>pm.expect(value.id).to.equal(pm.environment.get(\"importId\")));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Discover live targets",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/api/targets"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\",()=>pm.response.to.have.status(200));",
+              "pm.test(\"Target list returned\",()=>pm.expect(pm.response.json().targets).to.be.an(\"array\"));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Remove test simulator",
+      "request": {
+        "method": "DELETE",
+        "url": "{{baseUrl}}/api/devices/{{deviceId}}"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 204\",()=>pm.response.to.have.status(204));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Confirm removal",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/api/devices/{{deviceId}}"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 404\",()=>pm.response.to.have.status(404));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Log out",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/api/logout",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\",()=>pm.response.to.have.status(200));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Require login",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/api/devices"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 401\",()=>pm.response.to.have.status(401));"
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

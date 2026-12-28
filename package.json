@@ -1,0 +1,44 @@
+{
+  "name": "device-monitor",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "setup": "node server/setup.js",
+    "dev": "vite --host 127.0.0.1",
+    "api": "node --watch server/index.js",
+    "start": "node server/index.js",
+    "build": "tsc --noEmit && vite build",
+    "test": "vitest run tests/api.test.js",
+    "test:image": "docker build -t device-monitor:verification .",
+    "test:integration": "npm run test:image && vitest run tests/integration.test.js",
+    "test:e2e": "playwright test",
+    "test:postman": "newman run postman/monitor.postman_collection.json -e postman/local.postman_environment.json",
+    "test:acceptance": "npm run test:image && node tests/acceptance.js",
+    "test:all": "npm run build && npm test && npm run test:integration && npm run test:acceptance"
+  },
+  "dependencies": {
+    "express": "^5.1.0",
+    "ipaddr.js": "1.9.1",
+    "pg": "^8.16.0",
+    "react": "^19.1.0",
+    "react-dom": "^19.1.0",
+    "three": "^0.180.0",
+    "lucide-react": "^0.544.0",
+    "@fontsource-variable/inter": "^5.2.6",
+    "@fontsource/ibm-plex-mono": "^5.2.6"
+  },
+  "devDependencies": {
+    "@types/react": "^19.1.0",
+    "@types/react-dom": "^19.1.0",
+    "@types/three": "^0.180.0",
+    "typescript": "~5.9.2",
+    "vite": "^6.4.0",
+    "vitest": "^3.2.6",
+    "@playwright/test": "^1.56.0",
+    "supertest": "^7.1.4",
+    "testcontainers": "~11.7.2",
+    "newman": "^6.2.1",
+    "prettier": "^3.6.2"
+  }
+}

@@ -1,0 +1,12 @@
+node_modules/
+dist/
+playwright-report/
+test-results/
+.local/
+.env
+.env.*
+*.key
+*.pem
+*.log
+.DS_Store
+device-monitor.zip

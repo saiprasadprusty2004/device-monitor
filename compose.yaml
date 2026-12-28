@@ -1,0 +1,71 @@
+services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: monitor
+      POSTGRES_USER: monitor
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?Run npm run setup}
+    volumes:
+      - records:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "monitor", "-d", "monitor"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+  app:
+    build:
+      context: .
+      target: app
+    environment:
+      DATABASE_URL: postgresql://monitor:${DB_PASSWORD:?Run npm run setup}@db:5432/monitor
+      ADMIN_USERNAME: ${ADMIN_USERNAME:?Run npm run setup}
+      PROMETHEUS_URL: http://prometheus:9090
+      ALLOW_LAN_PROMETHEUS: "true"
+      LOCAL_PROMETHEUS_DEMO: "true"
+      ADMIN_PASSWORD_HASH: ${ADMIN_PASSWORD_HASH:?Set an admin password with npm run setup}
+      SECURE_COOKIES: ${SECURE_COOKIES:-false}
+      EXTERNAL_PROMETHEUS_URL: ${EXTERNAL_PROMETHEUS_URL:-}
+      EXTERNAL_PROMETHEUS_TOKEN: ${EXTERNAL_PROMETHEUS_TOKEN:-}
+    ports:
+      - "127.0.0.1:${APP_PORT:-3000}:3000"
+    volumes:
+      - connection_keys:/app/keys
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/api/health').then(r=>process.exit(r.ok?0:1))"]
+      interval: 5s
+      timeout: 4s
+      retries: 20
+  exporter:
+    image: prom/node-exporter:v1.9.1
+    command: ["--collector.disable-defaults", "--collector.cpu", "--collector.meminfo"]
+    read_only: true
+    cap_drop: ["ALL"]
+  metrics-lab:
+    profiles: ["demo"]
+    image: prom/prometheus:v3.5.0
+    volumes:
+      - ./prometheus-lab.yml:/etc/prometheus/prometheus.yml:ro
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1:9090/-/ready"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+  prometheus:
+    image: prom/prometheus:v3.5.0
+    volumes:
+      - ./prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - samples:/prometheus
+    ports:
+      - "127.0.0.1:${PROM_PORT:-9090}:9090"
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1:9090/-/ready"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+volumes:
+  connection_keys:
+  records:
+  samples:

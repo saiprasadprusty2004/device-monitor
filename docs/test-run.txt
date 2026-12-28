@@ -1,0 +1,416 @@
+
+> device-monitor@1.0.0 test:all
+> npm run build && npm test && npm run test:integration && npm run test:acceptance
+
+
+> device-monitor@1.0.0 build
+> tsc --noEmit && vite build
+
+vite v6.4.6 building for production...
+transforming...
+✓ 1685 modules transformed.
+rendering chunks...
+computing gzip size...
+dist/index.html                                              0.55 kB │ gzip:   0.33 kB
+dist/assets/ibm-plex-mono-latin-500-normal-DRBRHyJt.woff    13.13 kB
+dist/assets/ibm-plex-mono-latin-500-normal-DCk7SIos.woff2   14.90 kB
+dist/assets/inter-latin-wght-normal-B-_oQOMI.woff2          48.37 kB
+dist/assets/index-DLkSY7XO.css                              26.81 kB │ gzip:   7.67 kB
+dist/assets/index-BA1dr67S.js                              270.92 kB │ gzip:  83.29 kB
+dist/assets/Machine-BiXU7Rn8.js                            519.49 kB │ gzip: 135.12 kB
+✓ built in 4.24s
+
+> device-monitor@1.0.0 test
+> vitest run tests/api.test.js
+
+
+ RUN  v3.2.7 <project>
+
+ ✓ tests/api.test.js (34 tests) 568ms
+
+ Test Files  1 passed (1)
+      Tests  34 passed (34)
+   Start at  22:43:01
+   Duration  1.53s (transform 87ms, setup 0ms, collect 450ms, tests 568ms, environment 0ms, prepare 195ms)
+
+
+> device-monitor@1.0.0 test:integration
+> npm run test:image && vitest run tests/integration.test.js
+
+
+> device-monitor@1.0.0 test:image
+> docker build -t device-monitor:verification .
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+ RUN  v3.2.7 <project>
+
+ ✓ tests/integration.test.js (8 tests) 48121ms
+   ✓ creates an outage gap, persists settings across an app restart, and resumes on a fresh sample  15013ms
+   ✓ keeps a removed seeded simulator archived on restart  2105ms
+   ✓ tests, saves and reopens a pasted Prometheus link without losing live devices  2095ms
+   ✓ imports a live Linux exporter with real data, range queries and missing GPU  2130ms
+   ✓ detects a failed exporter scrape without simulated readings  4768ms
+   ✓ returns 503 for Prometheus failure while heartbeats keep running  6632ms
+
+ Test Files  1 passed (1)
+      Tests  8 passed (8)
+   Start at  22:43:06
+   Duration  49.91s (transform 44ms, setup 0ms, collect 1.15s, tests 48.12s, environment 0ms, prepare 148ms)
+
+
+> device-monitor@1.0.0 test:acceptance
+> npm run test:image && node tests/acceptance.js
+
+
+> device-monitor@1.0.0 test:image
+> docker build -t device-monitor:verification .
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+Running 15 tests using 1 worker
+
+  ok  1 tests\dashboard.spec.js:9:1 › login only, incorrect credentials, refresh, logout and session invalidation across tabs (4.5s)
+  ok  2 tests\dashboard.spec.js:40:3 › login zooms through the instrument once and restores the live view (2.3s)
+  ok  3 tests\dashboard.spec.js:40:3 › mobile login skips the zoom with reduced motion (1.6s)
+  ok  4 tests\dashboard.spec.js:85:1 › persists the theme and renders distinct models after resizing with reduced motion (3.6s)
+  ok  5 tests\dashboard.spec.js:121:1 › connects a server from a pasted link, lists its targets, and disconnects on mobile (3.4s)
+  ok  6 tests\dashboard.spec.js:148:1 › directly imports live CPU and RAM, then cancels and confirms removal (4.0s)
+  ok  7 tests\dashboard.spec.js:187:1 › filter inventory, inspect capacities and switch devices (2.2s)
+  ok  8 tests\dashboard.spec.js:205:1 › creates a simulator with configured hardware and reloads its stored record (2.4s)
+  ok  9 tests\dashboard.spec.js:224:1 › imports a demo Prometheus series and opens history without changing selection (3.0s)
+  ok 10 tests\dashboard.spec.js:251:1 › live fan, light, readings and history follow the same outage and recovery (9.4s)
+  ok 11 tests\dashboard.spec.js:299:1 › reduced motion, keyboard rotation and readable graphics at mobile width (1.6s)
+  ok 12 tests\dashboard.spec.js:326:1 › keeps controls usable when WebGL is unavailable (1.5s)
+  ok 13 tests\dashboard.spec.js:338:1 › recovers the live snapshot after a browser connection loss (1.5s)
+  ok 14 tests\dashboard.spec.js:353:1 › duplicate names leave the form editable and do not create a second row (1.8s)
+  ok 15 tests\dashboard.spec.js:368:1 › a graph service interruption leaves the live status intact and retries (3.9s)
+
+  15 passed (48.4s)
+newman
+
+Device Monitor · local walkthrough
+
+→ Health
+  GET http://localhost:32881/api/health [200 OK, 514B, 37ms]
+  √  HTTP 200
+  √  Database connected
+
+→ Log in
+  POST http://localhost:32881/api/login [200 OK, 714B, 351ms]
+  √  HTTP 200
+  √  Session cookie
+
+→ List devices
+  GET http://localhost:32881/api/devices [200 OK, 2.59kB, 3ms]
+  √  HTTP 200
+  √  Inventory available
+
+→ Reject invalid hardware
+  POST http://localhost:32881/api/devices [400 Bad Request, 572B, 3ms]
+  √  HTTP 400
+
+→ Create simulator
+  POST http://localhost:32881/api/devices [201 Created, 832B, 10ms]
+  √  HTTP 201
+  √  New device online
+
+→ Read telemetry
+  GET http://localhost:32881/api/devices/26040a2e-8ff0-42a8-abd1-f1d297e6ed10 [200 OK, 827B, 4ms]
+  √  HTTP 200
+  √  GPU units match
+
+→ Read graph samples
+  GET http://localhost:32881/api/devices/26040a2e-8ff0-42a8-abd1-f1d297e6ed10/history?minutes=1 [200 OK, 643B, 10ms]
+  √  HTTP 200
+  √  CPU sampled
+
+→ Pause heartbeat
+  POST http://localhost:32881/api/devices/26040a2e-8ff0-42a8-abd1-f1d297e6ed10/heartbeat [200 OK, 827B, 7ms]
+  √  HTTP 200
+  √  Paused
+
+→ Wait seven seconds and confirm outage
+  GET http://localhost:32881/api/devices/26040a2e-8ff0-42a8-abd1-f1d297e6ed10 [200 OK, 743B, 9ms]
+  √  HTTP 200
+  √  Offline without stale readings
+
+→ Resume heartbeat
+  POST http://localhost:32881/api/devices/26040a2e-8ff0-42a8-abd1-f1d297e6ed10/heartbeat [200 OK, 829B, 17ms]
+  √  HTTP 200
+  √  Recovered
+
+→ Verify event order
+  GET http://localhost:32881/api/devices/26040a2e-8ff0-42a8-abd1-f1d297e6ed10/events [200 OK, 622B, 6ms]
+  √  HTTP 200
+  √  One recovery and one outage
+
+→ Discover Prometheus devices
+  GET http://localhost:32881/api/discovery [200 OK, 1.04kB, 8ms]
+  √  HTTP 200
+  √  Inventory returned
+
+→ Import device
+  POST http://localhost:32881/api/import [200 OK, 772B, 18ms]
+  √  HTTP 200
+  √  Existing source ID
+
+→ Repeat import safely
+  POST http://localhost:32881/api/import [200 OK, 772B, 4ms]
+  √  HTTP 200
+  √  Existing source ID
+
+→ Discover live targets
+  GET http://localhost:32881/api/targets [200 OK, 742B, 6ms]
+  √  HTTP 200
+  √  Target list returned
+
+→ Remove test simulator
+  DELETE http://localhost:32881/api/devices/26040a2e-8ff0-42a8-abd1-f1d297e6ed10 [204 No Content, 444B, 6ms]
+  √  HTTP 204
+
+→ Confirm removal
+  GET http://localhost:32881/api/devices/26040a2e-8ff0-42a8-abd1-f1d297e6ed10 [404 Not Found, 540B, 5ms]
+  √  HTTP 404
+
+→ Log out
+  POST http://localhost:32881/api/logout [200 OK, 613B, 6ms]
+  √  HTTP 200
+
+→ Require login
+  GET http://localhost:32881/api/devices [401 Unauthorized, 540B, 3ms]
+  √  HTTP 401
+
+┌─────────────────────────┬───────────────────┬──────────────────┐
+│                         │          executed │           failed │
+├─────────────────────────┼───────────────────┼──────────────────┤
+│              iterations │                 1 │                0 │
+├─────────────────────────┼───────────────────┼──────────────────┤
+│                requests │                19 │                0 │
+├─────────────────────────┼───────────────────┼──────────────────┤
+│            test-scripts │                19 │                0 │
+├─────────────────────────┼───────────────────┼──────────────────┤
+│      prerequest-scripts │                 2 │                0 │
+├─────────────────────────┼───────────────────┼──────────────────┤
+│              assertions │                33 │                0 │
+├─────────────────────────┴───────────────────┴──────────────────┤
+│ total run duration: 10.9s                                      │
+├────────────────────────────────────────────────────────────────┤
+│ total data received: 5.33kB (approx)                           │
+├────────────────────────────────────────────────────────────────┤
+│ average response time: 27ms [min: 3ms, max: 351ms, s.d.: 76ms] │
+└────────────────────────────────────────────────────────────────┘
+
+
+After refining the login transition
+
+> device-monitor@1.0.0 build
+> tsc --noEmit && vite build
+
+vite v6.4.6 building for production...
+transforming...
+✓ 1685 modules transformed.
+rendering chunks...
+computing gzip size...
+dist/index.html                                              0.55 kB │ gzip:   0.32 kB
+dist/assets/ibm-plex-mono-latin-500-normal-DRBRHyJt.woff    13.13 kB
+dist/assets/ibm-plex-mono-latin-500-normal-DCk7SIos.woff2   14.90 kB
+dist/assets/inter-latin-wght-normal-B-_oQOMI.woff2          48.37 kB
+dist/assets/index-DVV7FqXe.css                              27.24 kB │ gzip:   7.78 kB
+dist/assets/index-CjtdyN7P.js                              270.92 kB │ gzip:  83.29 kB
+dist/assets/Machine-BtU2DCOQ.js                            519.49 kB │ gzip: 135.12 kB
+✓ built in 5.94s
+
+
+> device-monitor@1.0.0 test:acceptance
+> npm run test:image && node tests/acceptance.js
+
+
+> device-monitor@1.0.0 test:image
+> docker build -t device-monitor:verification .
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+Running 15 tests using 1 worker
+
+  ok  1 tests\dashboard.spec.js:9:1 › login only, incorrect credentials, refresh, logout and session invalidation across tabs (5.0s)
+  ok  2 tests\dashboard.spec.js:40:3 › login zooms through the instrument once and restores the live view (3.1s)
+  ok  3 tests\dashboard.spec.js:40:3 › mobile login skips the zoom with reduced motion (1.7s)
+  ok  4 tests\dashboard.spec.js:85:1 › persists the theme and renders distinct models after resizing with reduced motion (3.4s)
+  ok  5 tests\dashboard.spec.js:121:1 › connects a server from a pasted link, lists its targets, and disconnects on mobile (3.1s)
+  ok  6 tests\dashboard.spec.js:148:1 › directly imports live CPU and RAM, then cancels and confirms removal (4.4s)
+  ok  7 tests\dashboard.spec.js:187:1 › filter inventory, inspect capacities and switch devices (2.0s)
+  ok  8 tests\dashboard.spec.js:205:1 › creates a simulator with configured hardware and reloads its stored record (2.0s)
+  ok  9 tests\dashboard.spec.js:224:1 › imports a demo Prometheus series and opens history without changing selection (2.5s)
+  ok 10 tests\dashboard.spec.js:251:1 › live fan, light, readings and history follow the same outage and recovery (9.6s)
+  ok 11 tests\dashboard.spec.js:299:1 › reduced motion, keyboard rotation and readable graphics at mobile width (1.8s)
+  ok 12 tests\dashboard.spec.js:326:1 › keeps controls usable when WebGL is unavailable (1.5s)
+  ok 13 tests\dashboard.spec.js:338:1 › recovers the live snapshot after a browser connection loss (1.4s)
+  ok 14 tests\dashboard.spec.js:353:1 › duplicate names leave the form editable and do not create a second row (1.6s)
+  ok 15 tests\dashboard.spec.js:368:1 › a graph service interruption leaves the live status intact and retries (3.1s)
+
+  15 passed (47.7s)
+newman
+
+Device Monitor · local walkthrough
+
+→ Health
+  GET http://localhost:32887/api/health [200 OK, 514B, 35ms]
+  √  HTTP 200
+  √  Database connected
+
+→ Log in
+  POST http://localhost:32887/api/login [200 OK, 714B, 404ms]
+  √  HTTP 200
+  √  Session cookie
+
+→ List devices
+  GET http://localhost:32887/api/devices [200 OK, 2.58kB, 3ms]
+  √  HTTP 200
+  √  Inventory available
+
+→ Reject invalid hardware
+  POST http://localhost:32887/api/devices [400 Bad Request, 572B, 4ms]
+  √  HTTP 400
+
+→ Create simulator
+  POST http://localhost:32887/api/devices [201 Created, 833B, 20ms]
+  √  HTTP 201
+  √  New device online
+
+→ Read telemetry
+  GET http://localhost:32887/api/devices/af6d94aa-4734-4bf9-b947-92c4f91f1b92 [200 OK, 828B, 4ms]
+  √  HTTP 200
+  √  GPU units match
+
+→ Read graph samples
+  GET http://localhost:32887/api/devices/af6d94aa-4734-4bf9-b947-92c4f91f1b92/history?minutes=1 [200 OK, 703B, 8ms]
+  √  HTTP 200
+  √  CPU sampled
+
+→ Pause heartbeat
+  POST http://localhost:32887/api/devices/af6d94aa-4734-4bf9-b947-92c4f91f1b92/heartbeat [200 OK, 828B, 8ms]
+  √  HTTP 200
+  √  Paused
+
+→ Wait seven seconds and confirm outage
+  GET http://localhost:32887/api/devices/af6d94aa-4734-4bf9-b947-92c4f91f1b92 [200 OK, 743B, 8ms]
+  √  HTTP 200
+  √  Offline without stale readings
+
+→ Resume heartbeat
+  POST http://localhost:32887/api/devices/af6d94aa-4734-4bf9-b947-92c4f91f1b92/heartbeat [200 OK, 829B, 16ms]
+  √  HTTP 200
+  √  Recovered
+
+→ Verify event order
+  GET http://localhost:32887/api/devices/af6d94aa-4734-4bf9-b947-92c4f91f1b92/events [200 OK, 622B, 5ms]
+  √  HTTP 200
+  √  One recovery and one outage
+
+→ Discover Prometheus devices
+  GET http://localhost:32887/api/discovery [200 OK, 1.04kB, 8ms]
+  √  HTTP 200
+  √  Inventory returned
+
+→ Import device
+  POST http://localhost:32887/api/import [200 OK, 771B, 11ms]
+  √  HTTP 200
+  √  Existing source ID
+
+→ Repeat import safely
+  POST http://localhost:32887/api/import [200 OK, 771B, 4ms]
+  √  HTTP 200
+  √  Existing source ID
+
+→ Discover live targets
+  GET http://localhost:32887/api/targets [200 OK, 742B, 8ms]
+  √  HTTP 200
+  √  Target list returned
+
+→ Remove test simulator
+  DELETE http://localhost:32887/api/devices/af6d94aa-4734-4bf9-b947-92c4f91f1b92 [204 No Content, 444B, 5ms]
+  √  HTTP 204
+
+→ Confirm removal
+  GET http://localhost:32887/api/devices/af6d94aa-4734-4bf9-b947-92c4f91f1b92 [404 Not Found, 540B, 3ms]
+  √  HTTP 404
+
+→ Log out
+  POST http://localhost:32887/api/logout [200 OK, 613B, 3ms]
+  √  HTTP 200
+
+→ Require login
+  GET http://localhost:32887/api/devices [401 Unauthorized, 540B, 4ms]
+  √  HTTP 401
+
+┌─────────────────────────┬───────────────────┬──────────────────┐
+│                         │          executed │           failed │
+├─────────────────────────┼───────────────────┼──────────────────┤
+│              iterations │                 1 │                0 │
+├─────────────────────────┼───────────────────┼──────────────────┤
+│                requests │                19 │                0 │
+├─────────────────────────┼───────────────────┼──────────────────┤
+│            test-scripts │                19 │                0 │
+├─────────────────────────┼───────────────────┼──────────────────┤
+│      prerequest-scripts │                 2 │                0 │
+├─────────────────────────┼───────────────────┼──────────────────┤
+│              assertions │                33 │                0 │
+├─────────────────────────┴───────────────────┴──────────────────┤
+│ total run duration: 10.9s                                      │
+├────────────────────────────────────────────────────────────────┤
+│ total data received: 5.39kB (approx)                           │
+├────────────────────────────────────────────────────────────────┤
+│ average response time: 29ms [min: 3ms, max: 404ms, s.d.: 88ms] │
+└────────────────────────────────────────────────────────────────┘

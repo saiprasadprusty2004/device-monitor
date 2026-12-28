@@ -1,0 +1,438 @@
+.appearance {
+  width: 39px;
+  height: 39px;
+  border-radius: 9px;
+}
+.source {
+  padding: 15px;
+}
+@media (min-width: 896px) {
+  .deviceList {
+    max-height: max(200px, calc(100dvh - 361px));
+  }
+}
+.popover {
+  max-height: calc(100% - 106px);
+  overflow: auto;
+  overflow-wrap: anywhere;
+}
+.importList p {
+  margin: 12px 0;
+}
+.liveFields {
+  margin-top: 16px;
+}
+.targetList .candidate small {
+  display: block;
+}
+.importList .candidate {
+  height: auto;
+}
+.source .secondary {
+  width: 100%;
+  color: var(--ink);
+  font-size: 13px;
+}
+.sourceTabs {
+  display: flex;
+  gap: 18px;
+  margin-bottom: 12px;
+  border-bottom: 1px solid var(--line);
+}
+.sourceTabs button {
+  padding: 4px 0 10px;
+  border-radius: 0;
+  border-bottom: 2px solid transparent;
+  color: var(--muted);
+}
+.sourceTabs button[aria-pressed="true"] {
+  border-color: var(--orange);
+  color: var(--ink);
+}
+.targetList {
+  max-height: 180px;
+  overflow: auto;
+}
+.liveFields {
+  display: grid;
+  grid-template-columns: 1.2fr 1fr;
+  gap: 12px;
+}
+.liveFields label {
+  min-width: 0;
+}
+.connectButton {
+  width: 100%;
+  justify-content: flex-start;
+  margin: 4px 0 15px;
+}
+.connectButton svg,
+.demoLink svg {
+  color: var(--orange);
+}
+.connectButton small {
+  margin-left: auto;
+  color: var(--muted);
+}
+.connectionForm > .hint:first-of-type {
+  margin: 16px 0 21px;
+}
+.connectionForm label span {
+  color: var(--muted);
+  font-weight: 400;
+}
+.connectionForm .demoLink {
+  gap: 7px;
+  margin: -7px 0 19px;
+  padding: 4px 0;
+  font-size: 12px;
+}
+.demoLink:hover,
+.savedSources button:first-child:hover {
+  text-decoration: underline;
+}
+.savedSources {
+  border-top: 1px solid var(--line);
+  margin-top: 20px;
+  padding-top: 16px;
+}
+.savedSources h3 {
+  font-size: 13px;
+  margin-bottom: 10px;
+}
+.savedSources .line {
+  gap: 10px;
+  margin-top: 6px;
+}
+.savedSources .line button:first-child {
+  font: 12px var(--mono);
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+.serverNotice,
+.importList p.serverNotice {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--green);
+  font: 12px var(--mono);
+  margin: 14px 0;
+}
+[data-theme="dark"] .serverNotice,
+[data-theme="dark"] .importList p.serverNotice {
+  color: #63dc9d;
+}
+@media (max-width: 370px) {
+  .connectionForm {
+    padding: 18px;
+  }
+  .connectionForm .actions button {
+    padding: 0 8px;
+  }
+}
+.targetList .candidate span,
+.popover code {
+  overflow-wrap: anywhere;
+}
+dialog {
+  color: var(--ink);
+}
+@media (max-width: 620px) {
+  .source {
+    padding: 7px 12px;
+  }
+  .source .secondary {
+    height: 32px;
+    font-size: 12px;
+  }
+}
+.appearance svg {
+  height: 18px;
+  width: 18px;
+}
+.removeButton {
+  position: absolute;
+  right: 24px;
+  top: 24px;
+  z-index: 2;
+  height: 36px;
+  width: 36px;
+  background: var(--panel);
+}
+.pulseControl {
+  right: 69px;
+}
+.deviceHeading {
+  max-width: calc(100% - 265px);
+}
+.removeButton:hover:not(:disabled) {
+  background: #ffebe7;
+  border-color: #efc1b7;
+  color: #b12920;
+}
+.remove-body {
+  padding: 26px;
+  overflow-wrap: anywhere;
+}
+.remove-body p {
+  margin-top: 14px;
+  line-height: 1.6;
+  color: var(--muted);
+}
+.primary.danger {
+  background: #c53927;
+  border-color: #ac2a1b;
+}
+.primary.danger:hover {
+  background: #ab2d20;
+}
+.emptyFleet {
+  padding: 30px;
+  text-align: center;
+}
+.emptyFleet h2 {
+  color: var(--ink);
+}
+.emptyFleet button {
+  margin-top: 10px;
+}
+:root {
+  --ink: #1e201f;
+  --chartGrid: #dedfdb;
+  color-scheme: light;
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --muted: #a8aca8;
+  --ink: #f0f2ef;
+  --panel: #202321;
+  --line: #393d3b;
+  --chartGrid: #434744;
+  --control: #2b2e2c;
+  --rim: #474b49;
+  --sub: #b5b9b5;
+  color: var(--ink);
+  background: #161817;
+}
+[data-theme="dark"] header {
+  background: #1d1f1e;
+  border-color: var(--line);
+}
+[data-theme="dark"] .brand img {
+  filter: brightness(0) invert(0.93);
+}
+[data-theme="dark"] :is(.filters, .source, .event, .clock, .range, .popover) {
+  border-color: var(--line);
+}
+[data-theme="dark"]
+  :is(
+    .connection,
+    .totals,
+    .source,
+    .empty,
+    .hint,
+    .importList p,
+    .metadata,
+    .metadata button,
+    .lastSeen span,
+    .rotateHint,
+    .units,
+    .event time,
+    .smallButton,
+    .engraved,
+    .number span,
+    .graph .mono,
+    .chartKey,
+    .emptyGraph,
+    .mobileChoose span
+  ) {
+  color: var(--sub);
+}
+[data-theme="dark"]
+  :is(
+    .square,
+    .secondary,
+    .range,
+    .search,
+    .search kbd,
+    label input,
+    label select,
+    .popover
+  ) {
+  background: var(--control);
+  color: var(--ink);
+  border-color: var(--rim);
+}
+[data-theme="dark"] .search input {
+  color: var(--ink);
+}
+[data-theme="dark"] :is(.search input, label input)::placeholder {
+  color: #a6aaa6;
+}
+[data-theme="dark"]
+  :is(.count, .filters button, .switch, .deviceIcon, .eventIcon, .candidate) {
+  background: var(--control);
+  color: var(--sub);
+}
+[data-theme="dark"]
+  :is(
+    .filters button[aria-pressed="true"],
+    .deviceRow[aria-current="true"] .deviceIcon,
+    .resume,
+    .toast,
+    .notice
+  ) {
+  background: #e7eae5;
+  color: #151716;
+}
+[data-theme="dark"] .deviceRow[aria-current="true"] {
+  background: #343936;
+  border-color: #484e4a;
+}
+[data-theme="dark"] .deviceList {
+  scrollbar-color: #565b58 transparent;
+}
+[data-theme="dark"]
+  :is(
+    .deviceRow:not([aria-current="true"]),
+    .square,
+    .secondary:not(.resume),
+    .mobileChoose,
+    .filters button:not([aria-pressed="true"])
+  ):hover {
+  background: #383d39;
+}
+[data-theme="dark"] .removeButton:hover:not(:disabled) {
+  background: #4a2521;
+  color: #ffa192;
+  border-color: #89483e;
+}
+[data-theme="dark"] .resume:hover {
+  background: white;
+}
+[data-theme="dark"] .empty button {
+  color: var(--ink);
+}
+[data-theme="dark"] .online {
+  --state: #69dfa5;
+  --dot: #42d08c;
+  --tint: #193b2f;
+}
+[data-theme="dark"] .offline {
+  --state: #ff9887;
+  --dot: #ff725e;
+  --tint: #472a28;
+}
+[data-theme="dark"] .late {
+  --state: #ffd577;
+  --dot: #ffbf50;
+  --tint: #483618;
+}
+[data-theme="dark"] .unknown {
+  --state: #d3d5d1;
+  --dot: #c4c7c3;
+  --tint: #323733;
+}
+[data-theme="dark"] .stage {
+  background: #222523;
+}
+[data-theme="dark"] .grid {
+  background:
+    radial-gradient(#b5bab744 0.72px, transparent 1px) center/16px 16px,
+    radial-gradient(ellipse at 50% 30%, #383c39, #202321 90%);
+}
+[data-theme="dark"] .meter i:not(.active) {
+  background: #393d3b;
+}
+[data-theme="dark"] .gpu {
+  --series: #719bff;
+}
+[data-theme="dark"] .cpu {
+  --series: #ff7132;
+}
+[data-theme="dark"] .ram {
+  --series: #45c59b;
+}
+[data-theme="dark"] .switch button {
+  color: var(--sub);
+}
+[data-theme="dark"] .switch button[aria-pressed="true"] {
+  background: #494e4b;
+  color: #fff;
+}
+[data-theme="dark"] .eventIcon.offline {
+  color: var(--state);
+  background: var(--tint);
+}
+[data-theme="dark"] .eventIcon.recovered {
+  color: #69dfa5;
+  background: #193b2f;
+}
+[data-theme="dark"] .candidate[aria-pressed="true"] {
+  background: #402b21;
+  color: var(--ink);
+}
+[data-theme="dark"] .candidate[aria-pressed="true"] small {
+  color: #ead4c8;
+}
+[data-theme="dark"] [role="alert"] {
+  color: #ff9c8c !important;
+}
+[data-theme="dark"] dialog::backdrop {
+  background: #0009;
+}
+.graph svg path[stroke-dasharray] {
+  stroke: var(--chartGrid);
+}
+@media (max-width: 1120px) {
+  .removeButton {
+    top: 18px;
+    right: 17px;
+  }
+  .pulseControl {
+    right: 61px;
+  }
+}
+@media (max-width: 620px) {
+  .pulseControl {
+    right: 14px;
+  }
+  .removeButton {
+    right: 14px;
+    top: 14px;
+  }
+  .deviceHeading {
+    max-width: calc(100% - 71px);
+  }
+  .appearance {
+    height: 35px;
+    width: 35px;
+  }
+  header .tools,
+  header > .line {
+    gap: 8px;
+  }
+}
+@media (max-width: 370px) {
+  header .primary {
+    padding: 0 8px;
+  }
+  header .primary svg {
+    display: none;
+  }
+  .brand img {
+    width: 21px;
+  }
+  .brand h1 {
+    font-size: 15px;
+  }
+  .title {
+    gap: 6px;
+  }
+  .title h2 {
+    font-size: 21px;
+  }
+  .metadata {
+    gap: 5px;
+  }
+}

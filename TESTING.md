@@ -1,0 +1,92 @@
+# Testing Device Monitor
+
+## Results on 28 December 2026
+
+**The full `npm run test:all` run exited successfully.** All 57 automated tests passed. Newman also completed all 19 Postman requests and 33 assertions. There were no failed or skipped checks in the full run.
+
+| Check | Passed | Failed | Skipped | Suite duration |
+| --- | ---: | ---: | ---: | ---: |
+| Vitest and Supertest | 34 | 0 | 0 | 1.53 s |
+| Docker integration with Testcontainers | 8 | 0 | 0 | 49.91 s |
+| Playwright in Chrome | 15 | 0 | 0 | 48.4 s |
+| Postman assertions in Newman | 33 | 0 | 0 | 10.9 s |
+
+After the full run, I adjusted the login background to prevent overlapping headers during the reveal. The production build passed again. All 15 browser tests passed again in 47.7 seconds, and all 33 assertions across 19 Postman requests passed again in 10.9 seconds. Both runs are in the test output below.
+
+TypeScript, Vite, Docker image builds, Compose configuration, service health checks, `promtool check config` and Prettier passed. The local Node Exporter was running with an online scrape. The production dependency check `npm audit --omit=dev` reported zero known vulnerabilities at the time of testing. Development dependencies were outside this audit. The durations above exclude Docker image builds. [Read the test output](docs/test-run.txt) for the suite summaries, browser checks, HTTP responses and Postman assertion results.
+
+The host ran Windows 11, Node.js 23.1.0, Docker Engine 29.8.0 and Compose 5.5.1. The application container ran Node.js 22.24.0 with PostgreSQL 17.12 and Prometheus 3.5.0. The browser checks ran on Chrome 142.0.7444.163.
+
+An additional browser review verified that dragging the paused model changed its view. There was no horizontal page overflow at widths of 320, 390, 621, 768, 896, 1024, 1366 or 1600 pixels. No JavaScript errors were reported during the review. See the [rotated offline device](docs/offline.png) and [import dialog](docs/import.png).
+
+The local review covered [desktop login](docs/login.png), [mobile login](docs/login-mobile.png), the zoom on successful login, and a second Prometheus instance at `http://metrics-lab:9090`. The [connection form](docs/connect.png) returned one active target, **Lab Linux**, from the Docker Linux exporter. Both Prometheus configuration files passed `promtool check config`. The separate setup check ran the hidden password prompt in an isolated folder and verified the generated configuration. Docker manifests for all four images included Linux ARM64.
+
+## Reproduce the verification run
+
+Use Docker with Linux containers, Node.js 22 or a compatible newer version, npm and Google Chrome. The Playwright config selects installed Chrome by default. For Chromium, run `npx playwright install chromium` and set `BROWSER_CHANNEL=chromium` before testing.
+
+```sh
+npm ci
+npm run test:all
+```
+
+The full command runs the production build, API tests, integration tests and the browser and Postman checks. The container suites use a separate network, dynamic ports and disposable data. They do not pause devices or add test records in your running demo. An initial run needs network access to fetch packages and Docker images.
+
+| Command | Coverage and expected result |
+| --- | --- |
+| `npm run build` | TypeScript checks the frontend. Vite bundles it with a separate chunk for Three.js. |
+| `npm test` | Vitest and Supertest run in process with test storage and a controllable clock. No Docker requirement. |
+| `npm run test:integration` | Starts isolated Node.js, PostgreSQL, Prometheus and Node Exporter containers. Tests restart the API and stop both the exporter and Prometheus. |
+| `npm run test:acceptance` | Builds a clean test stack and runs Playwright plus the Postman collection through Newman. |
+| `npx playwright show-report` | Opens the last local HTML report with screenshots. Failure traces are retained under `test-results`. |
+
+## What each suite verifies
+
+### API and simulator
+
+The API suite checks database health, inventory visibility, capacity conversions and hardware limits. It includes 43,200 simulated readings at two-second intervals, duplicate names, malformed JSON, incorrect content types, missing devices and invalid heartbeat commands.
+
+Prometheus link tests cover URL normalization, blocked local and metadata addresses, HTTP token rejection, encrypted storage and the association between a token and its server. The Docker test connects to a real Prometheus API through a separate network alias, saves the link twice, imports a target, restarts Node and verifies that the device comes back online. It checks that disconnecting an in-use server returns 409 and that removing the imported device permits disconnection.
+
+Timing checks cover 1,999 ms, 2,000 ms, 5,999 ms and 6,000 ms after the last signal. Pausing stops new readings. The last known values remain marked until timeout. A second missed interval after timeout cannot log a duplicate outage. Resuming early avoids a false outage. The tests also stop the sender without setting its pause flag to verify that signal age controls the decision.
+
+Discovery checks cover missing and repeated imports, unexpected device IDs, unavailable Prometheus and invalid graph windows. Inventory and last heartbeat remain available in the metrics export during an outage.
+
+Security cases check unauthenticated requests, forged cross-site writes, rejected logins, rate limiting, HttpOnly and SameSite cookie attributes, logout and 12-hour expiry. Tests also check deletion, simulator name reuse and rediscovery. A stubbed external server verifies credential scoping, escaping label values and rejecting browser-supplied URLs. The real bundled Prometheus and exporter run in the Docker suite.
+
+### Integration
+
+1. Read actual Prometheus samples, make two concurrent imports and verify one device and one import event in PostgreSQL.
+2. Create a device, stop its signals and wait through the timeout. Restart the API container, confirm the device is still paused, then recover. Check event order and a real gap in the CPU series.
+3. Remove a seeded simulator and restart the app. Confirm the simulator stays archived. Old session cookies must be rejected on every restart.
+4. Import Node Exporter, verify real CPU and memory values and history, check missing GPU, reject simulated controls, restart the API, then remove and reimport the target.
+5. Stop the exporter. Confirm a failed scrape marks the target offline, clears readings and records an outage.
+6. Stop Prometheus. Verify the graph API returns HTTP 503 while simulated heartbeats continue to advance and the real target is marked unknown.
+
+### Browser
+
+Chrome verifies that only a successful sign-in starts the waveform zoom and the dashboard reveal, that the dashboard becomes interactive and that a refresh skips both effects. The mobile test enables reduced motion and verifies that no login animation runs. A separate check pastes a Prometheus link, handles a rejected address, finds live targets and disconnects the server at mobile width.
+
+Playwright exercises inventory filtering and search, the details panel, simulator creation, persistence across reload, Prometheus import, graph window selection, heartbeat loss and recovery. It compares two captured model frames during activity and checks the stopped fan state, offline label, unavailable readings and activity events. It also covers reduced motion, keyboard rotation, mobile selection, WebGL fallback, browser disconnection, duplicate submissions and recovery after a graph service interruption.
+
+The browser run also exercises a rejected login, successful login, session persistence, sign-out across two tabs, theme persistence, four different Three.js model frames and resizing during reduced motion. It imports the live exporter, checks actual readings, cancels removal, confirms removal, reloads and verifies rediscovery. An outage check reloads the page while a simulator is offline and verifies it stays offline until resumed.
+
+### Postman
+
+Import [the collection](postman/monitor.postman_collection.json) and [the environment](postman/local.postman_environment.json). Set private local values for `username` and `password`. Keep the cookie jar enabled, select the environment and run the collection in order. The creation request stores its returned ID. The graph request waits three seconds for collection and the outage check waits seven seconds to cross the timeout. The last steps remove the test simulator, log out, and check for HTTP 401.
+
+Use `npm run test:acceptance` for a repeatable clean run. It supplies disposable credentials automatically. For a standalone `npm run test:e2e` run, set `TEST_USERNAME`, `TEST_PASSWORD` and `DASHBOARD_URL` for an isolated seeded instance. Standalone Newman runs need a private environment containing credentials. Avoid storing real credentials in the tracked environment file. Standalone tests can change records on the target instance.
+
+## Issues resolved during verification
+
+- Docker Desktop needed the Windows Virtual Machine Platform feature. Enabling it and restarting the PC restored the WSL 2 engine.
+- Docker assigned a different host port after a test container restart. The test client now reads the current mapping.
+- The 3D renderer could skip the frame that marked the fan as stopped. It now commits the final state before idling. The browser test restores its simulator even after a failure.
+- Chrome could keep an existing event stream alive when the browser went offline. The dashboard now listens for browser connectivity changes, marks state unknown and reconnects with a fresh snapshot.
+- Resizing a stationary WebGL model could clear its frame. The renderer now redraws after a resize.
+- The live import test initially matched two device type fields. The corrected test selects the visible drop-down by accessible role.
+- The setup prompt initially conflicted with Windows terminal input mode. It now reads both fields in a single terminal session and restores the terminal on exit.
+
+## Evidence and limits
+
+See the [workstation](docs/dashboard.png), [server](docs/server.png), [laptop](docs/laptop.png), [mini PC](docs/mini-pc.png), [dark graph view](docs/graphs.png) and [mobile layout](docs/mobile.png). Chrome ran headlessly with software WebGL. The suite exercised a real Linux Node Exporter and local Prometheus servers. Bearer authentication was simulated. Public HTTPS integration, Oracle and Render deployment, Windows and NVIDIA exporters, physical GPU frame rates, other browsers and a security penetration test were outside this run.
