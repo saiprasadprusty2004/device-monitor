@@ -1,5 +1,7 @@
 # Device Monitor
 
+[Open the hosted demo](https://device-monitor-xnu8.onrender.com) · [Test report](docs/Device-Monitor-Test-Report.pdf) · [Device flow](docs/Device-Monitor-Flow.png)
+
 Monitor simulated devices and real Prometheus targets. Switch between absolute readings and graphs, watch the 3D hardware respond to activity, and test an outage without disconnecting a physical machine.
 
 ![Device Monitor showing the device list, a workstation model and live resource meters](docs/dashboard.png)

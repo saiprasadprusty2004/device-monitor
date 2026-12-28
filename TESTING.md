@@ -2,16 +2,20 @@
 
 ## Results on 28 December 2026
 
-**The full `npm run test:all` run exited successfully.** All 57 automated tests passed. Newman also completed all 19 Postman requests and 33 assertions. There were no failed or skipped checks in the full run.
+**The full `npm run test:all` run exited successfully.** All 58 automated tests passed. Newman also completed all 19 Postman requests and 33 assertions. There were no failed or skipped checks in the full run.
 
 | Check | Passed | Failed | Skipped | Suite duration |
 | --- | ---: | ---: | ---: | ---: |
-| Vitest and Supertest | 34 | 0 | 0 | 1.53 s |
-| Docker integration with Testcontainers | 8 | 0 | 0 | 49.91 s |
-| Playwright in Chrome | 15 | 0 | 0 | 48.4 s |
+| Vitest and Supertest | 34 | 0 | 0 | 1.82 s |
+| Docker integration with Testcontainers | 9 | 0 | 0 | 61.32 s |
+| Playwright in Chrome | 15 | 0 | 0 | 48.1 s |
 | Postman assertions in Newman | 33 | 0 | 0 | 10.9 s |
 
-After the full run, I adjusted the login background to prevent overlapping headers during the reveal. The production build passed again. All 15 browser tests passed again in 47.7 seconds, and all 33 assertions across 19 Postman requests passed again in 10.9 seconds. Both runs are in the test output below.
+The ninth integration test exercises the standalone Render image. It checks embedded Prometheus discovery, graph data, private address restrictions and suppression of the internal monitoring target. Render's published Blueprint schema accepted the deployment file.
+
+### Hosted verification
+
+After the deployment of commit `0ff6f2d`, a separate HTTPS check verified the login page and PostgreSQL health, HTTP 401 before login, successful login, Secure and HttpOnly session cookies with SameSite Strict, six seeded devices, three discoverable demo devices, graph history with 22 samples for each resource on Studio 01, consecutive live events, logout and HTTP 401 on session reuse. No real VM was attached. These checks are separate from the 58 automated tests.
 
 TypeScript, Vite, Docker image builds, Compose configuration, service health checks, `promtool check config` and Prettier passed. The local Node Exporter was running with an online scrape. The production dependency check `npm audit --omit=dev` reported zero known vulnerabilities at the time of testing. Development dependencies were outside this audit. The durations above exclude Docker image builds. [Read the test output](docs/test-run.txt) for the suite summaries, browser checks, HTTP responses and Postman assertion results.
 
@@ -89,4 +93,4 @@ Use `npm run test:acceptance` for a repeatable clean run. It supplies disposable
 
 ## Evidence and limits
 
-See the [workstation](docs/dashboard.png), [server](docs/server.png), [laptop](docs/laptop.png), [mini PC](docs/mini-pc.png), [dark graph view](docs/graphs.png) and [mobile layout](docs/mobile.png). Chrome ran headlessly with software WebGL. The suite exercised a real Linux Node Exporter and local Prometheus servers. Bearer authentication was simulated. Public HTTPS integration, Oracle and Render deployment, Windows and NVIDIA exporters, physical GPU frame rates, other browsers and a security penetration test were outside this run.
+See the [workstation](docs/dashboard.png), [server](docs/server.png), [laptop](docs/laptop.png), [mini PC](docs/mini-pc.png), [dark graph view](docs/graphs.png) and [mobile layout](docs/mobile.png). Chrome ran headlessly with software WebGL. The suite exercised a real Linux Node Exporter and local Prometheus servers. Bearer authentication was simulated. A remote Prometheus server, Oracle VM integration, Windows and NVIDIA exporters, physical GPU frame rates, other browsers and a security penetration test were outside this run.
