@@ -125,7 +125,7 @@ test("persists the theme and renders distinct models after resizing with reduced
   await button(page, "Switch to dark mode").click();
   await page.reload();
   await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
-  const model = page.locator("canvas");
+  const model = page.locator(".machine canvas");
   const hashes = new Set();
   for (const [i, type] of [
     "Workstation",
@@ -405,7 +405,7 @@ test("live fan, light, readings and history follow the same outage and recovery"
   page,
 }, testInfo) => {
   await ready(page);
-  const model = page.locator("canvas");
+  const model = page.locator(".machine canvas");
   await expect(model).toHaveAttribute("data-fan", "running");
   const hash = async () =>
     createHash("sha256")
@@ -417,7 +417,20 @@ test("live fan, light, readings and history follow the same outage and recovery"
   try {
     await button(page, "Pause heartbeat").click();
     await expect(page.locator(studio)).toContainText("Signal late");
+    const status = page.locator(
+      ".deviceRow[aria-current=true] .status, .title .status",
+    );
+    await expect(status).toHaveText(["Signal late", "Signal late"]);
+    await expect(status.locator(".stateExit").first()).toHaveAttribute(
+      "data-from",
+      "Online",
+    );
     await expect(page.locator(studio)).toContainText("Offline");
+    await expect(status).toHaveText(["Offline", "Offline"]);
+    await expect(status.locator(".stateExit").last()).toHaveAttribute(
+      "data-from",
+      "Signal late",
+    );
     await page.reload();
     await expect(page.locator(studio)).toContainText("Studio 01Offline");
     await expect(button(page, "Resume heartbeat")).toBeVisible();
@@ -438,6 +451,7 @@ test("live fan, light, readings and history follow the same outage and recovery"
     });
     await button(page, "Resume heartbeat").click();
     await expect(page.locator(studio)).toContainText("Online");
+    await expect(status).toHaveText(["Online", "Online"]);
     await expect(model).toHaveAttribute("data-fan", "running");
     await expect(page.locator(".event").first()).toContainText(
       "Heartbeat restored",
@@ -455,7 +469,10 @@ test("reduced motion, keyboard rotation and readable graphics at mobile width", 
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.setViewportSize({ width: 375, height: 810 });
   await ready(page);
-  await expect(page.locator("canvas")).toHaveAttribute("data-fan", "reduced");
+  await expect(page.locator(".machine canvas")).toHaveAttribute(
+    "data-fan",
+    "reduced",
+  );
   await page.locator(".machine").press("ArrowLeft");
   await page.locator(".machine").press("Home");
   await expect(button(page, "Graphs")).toHaveAttribute("aria-pressed", "true");
@@ -465,7 +482,10 @@ test("reduced motion, keyboard rotation and readable graphics at mobile width", 
   await page.locator(".deviceRow").filter({ hasText: "Atlas 03" }).click();
   await expect(page.locator(studio)).toContainText("Atlas 03");
   await expect(button(page, "Values")).toHaveAttribute("aria-pressed", "true");
-  await expect(page.locator("canvas")).toHaveAttribute("data-lid", "open");
+  await expect(page.locator(".machine canvas")).toHaveAttribute(
+    "data-lid",
+    "open",
+  );
   await expect(page.locator(".mobileChoose")).toHaveAttribute(
     "aria-expanded",
     "false",
@@ -608,4 +628,212 @@ test("LT–03 folds and wakes on recovery, MC–04 starts its turbine and stops 
       data: { paused: true },
     });
   }
+});
+
+test("Cancel, Escape and an unchanged name animate out without a write", async ({
+  page,
+}) => {
+  await ready(page);
+  const writes = [];
+  page.on("request", (r) => {
+    if (r.url().endsWith("/rename")) writes.push(r.url());
+  });
+  const edit = button(page, "Rename device");
+  const dialog = page.locator(".renameDialog");
+  const input = dialog.getByRole("textbox");
+  for (const action of ["Cancel", "Escape", "Save name"]) {
+    await edit.click();
+    await expect(dialog).toHaveCSS("animation-name", "labelUnfold");
+    if (action !== "Save name") await input.fill("Temporary label");
+    // Observe the actual exit frames, so an instant unmount cannot pass.
+    await dialog.evaluate((el) => {
+      window.exitFrames = [];
+      const sample = () => {
+        if (!el.isConnected) return;
+        if (el.classList.contains("cancelling"))
+          window.exitFrames.push([
+            el.getBoundingClientRect().width,
+            Number(getComputedStyle(el).opacity),
+          ]);
+        requestAnimationFrame(sample);
+      };
+      sample();
+    });
+    if (action === "Escape") await input.press("Escape");
+    else await button(page, action).click();
+    await expect(dialog).toHaveCount(0);
+    const frames = await page.evaluate(() => window.exitFrames);
+    expect(frames.length).toBeGreaterThan(1);
+    expect(frames.at(-1)[0]).toBeLessThan(frames[0][0]);
+    expect(frames.at(-1)[1]).toBeLessThan(frames[0][1]);
+    await expect(edit).toBeFocused();
+  }
+  expect(writes).toEqual([]);
+  await expect(page.locator(".title h2")).toHaveText("Studio 01");
+});
+
+test("rename acknowledges a slow save immediately and animates confirmation only after success", async ({
+  page,
+}) => {
+  await ready(page);
+  let release;
+  const pending = new Promise((resolve) => {
+    release = resolve;
+  });
+  await page.route("**/devices/studio-01/rename", async (route) => {
+    await pending;
+    await route.continue();
+  });
+  await button(page, "Rename device").click();
+  const dialog = page.locator(".renameDialog");
+  await dialog.getByRole("textbox").fill("Desk A");
+  try {
+    await button(page, "Save name").click();
+    await expect(button(page, "Saving…")).toBeDisabled();
+    await expect(button(page, "Cancel")).toBeDisabled();
+    await page.keyboard.press("Escape");
+    await expect(dialog).toBeVisible();
+    await expect(page.locator(".title h2")).toHaveText("Studio 01");
+    await expect(page.locator(".renameDialog.saved")).toHaveCount(0);
+    release();
+    await expect(dialog).toHaveCSS("animation-name", "labelFold");
+    await expect(dialog.locator(".primary")).toHaveCSS(
+      "animation-name",
+      "confirmPop",
+    );
+    await expect(dialog).toHaveCount(0);
+    await expect(page.locator(".title h2")).toHaveText("Desk A");
+  } finally {
+    release();
+    await page.request.post("/api/devices/studio-01/rename", {
+      data: { name: "Studio 01" },
+    });
+  }
+});
+
+test("rename unfolds, cancels, handles conflicts and confirms the new label across reload", async ({
+  page,
+}) => {
+  await ready(page);
+  const edit = button(page, "Rename device");
+  const field = page.getByRole("textbox", { name: "Device name" });
+  const save = button(page, "Save name");
+  await edit.click();
+  await expect(field).toHaveValue("Studio 01");
+  await expect(field).toBeFocused();
+  await expect(page.locator(".renameDialog")).toHaveCSS(
+    "animation-name",
+    "labelUnfold",
+  );
+  await field.fill("  ");
+  await expect(save).toBeDisabled();
+  await field.press("Escape");
+  await expect(edit).toBeFocused();
+  await expect(page.locator(".title h2")).toHaveText("Studio 01");
+  await edit.click();
+  await field.fill("render 02");
+  await save.click();
+  await expect(page.getByRole("alert")).toContainText("already exists");
+  try {
+    await field.fill("Edit");
+    await field.press("/");
+    await field.pressSequentially("Suite");
+    await field.press("Enter");
+    await expect(page.locator(".renameDialog.saved")).toHaveCSS(
+      "animation-name",
+      "labelFold",
+    );
+    await expect(page.locator("dialog")).toHaveCount(0);
+    await expect(page.locator(".title h2")).toHaveText("Edit/Suite");
+    await expect(page.locator(".deviceRow[aria-current=true]")).toContainText(
+      "Edit/Suite",
+    );
+    await page.reload();
+    await expect(page.locator(".title h2")).toHaveText("Edit/Suite");
+  } finally {
+    await page.request.post("/api/devices/studio-01/rename", {
+      data: { name: "Studio 01" },
+    });
+  }
+});
+
+test("device hover, search dissolve, shimmer, tilt and number pops work in both views", async ({
+  page,
+}) => {
+  let release;
+  const gate = new Promise((resolve) => {
+    release = resolve;
+  });
+  await page.route("**/history?*", async (route) => {
+    await gate;
+    await route.continue();
+  });
+  await ready(page);
+  await expect(page.locator(".emptyGraph.shimmer")).toHaveCount(3);
+  expect(
+    await page
+      .locator(".emptyGraph.shimmer")
+      .first()
+      .evaluate((el) => getComputedStyle(el, "::before").animationName),
+  ).toBe("ripple");
+  release();
+  await expect(page.locator(".graph")).toHaveCount(3);
+  const search = page.getByLabel("Search devices");
+  const items = page.locator(".deviceRow");
+  const initial = await items.count();
+  await search.fill("Atlas 03");
+  await expect(items).toHaveCount(1);
+  await button(page, "Clear search").click();
+  await expect(page.locator(".search canvas")).toBeVisible();
+  await expect(search).toBeFocused();
+  await expect(items).toHaveCount(initial);
+  await search.fill("Studio");
+  await expect(page.locator(".search canvas")).toBeHidden();
+  await search.press("Escape");
+  await expect(search).toHaveValue("");
+  await items.first().hover();
+  await expect(items.first().locator(".deviceIcon svg")).not.toHaveCSS(
+    "transform",
+    "none",
+  );
+  const card = page.locator(".cpu.reading");
+  await card.hover({ position: { x: 30, y: 32 } });
+  await expect(card).not.toHaveCSS("transform", "none");
+  await expect(card.locator(".number .popNumber")).toHaveCSS(
+    "animation-name",
+    "readingPop",
+  );
+  await button(page, "Values").click();
+  await expect(card).toHaveCSS("transform", "none");
+  await expect(card.locator(".units .popNumber")).toHaveCSS(
+    "animation-name",
+    "readingPop",
+  );
+});
+
+test("reduced motion skips tilt, dissolve, number pops and label animations on mobile", async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: "reduce", colorScheme: "dark" });
+  await page.setViewportSize({ width: 360, height: 810 });
+  await ready(page);
+  await page.locator(".mobileChoose").click();
+  const search = page.getByLabel("Search devices");
+  await search.fill("Laptop");
+  await search.press("Escape");
+  await expect(page.locator(".search canvas")).toBeHidden();
+  await expect(search).toBeVisible();
+  await page.locator(".mobileChoose").click();
+  await button(page, "Rename device").click();
+  await expect(page.locator(".renameDialog")).toHaveCSS(
+    "animation-name",
+    "none",
+  );
+  await button(page, "Cancel").click();
+  await page.locator(".cpu").hover();
+  await expect(page.locator(".cpu")).toHaveCSS("transform", "none");
+  await expect(page.locator(".cpu .number .popNumber")).toHaveCSS(
+    "animation-name",
+    "none",
+  );
 });

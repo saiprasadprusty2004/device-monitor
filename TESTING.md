@@ -1,5 +1,25 @@
 # Testing Device Monitor
 
+## Local rename and motion checks on 29 December 2026
+
+All **70 automated tests** and **33 Postman assertions** passed in the local `npm run test:all` run. This includes 37 API tests with Vitest and Supertest, 9 Docker integration tests with Testcontainers and 24 Playwright browser tests in Chrome. Newman ran 19 requests. The tests used isolated containers, disposable PostgreSQL data and a Linux exporter. They made no changes to the hosted dashboard or Oracle VM.
+
+After simplifying the panel's shadow and ruler, I ran `npm run test:acceptance` again. All 24 browser tests and 33 Postman assertions passed. [View the test output](docs/interaction-test-run.txt).
+
+I also sampled editor width and opacity on each animation frame in headless Chrome with software rendering. Across six openings in light and dark mode, the longest observed interval during opening dropped from 60 ms to 33 ms. Previously Cancel removed the panel before a visible exit frame. The four final Cancel runs showed 33–34 distinct widths before the dialog closed. The first Save run had one 48 ms interval. These timings reflect this local check and can vary with browser, display and load.
+
+| Area | What the tests checked |
+| --- | --- |
+| Rename API | Authentication, cross-site rejection, name length, blank and duplicate names, missing devices, competing writes and a failed save. |
+| Persistence | A renamed simulator remained paused and offline after a restart. A renamed Prometheus device retained its ID, server, instance and job and delivered live RAM and history after restart. |
+| Editor | Focus and selection, Escape, duplicate feedback, Enter to save, the opening and confirmation animations, updated sidebar and heading, and reload. |
+| Cancel | Sampled the panel width and opacity across frames before removal. Cancel, Escape and saving an unchanged name all shrank and faded the panel, returned focus and made no rename request. |
+| Save | Delayed the API response and checked that saving feedback appeared, Escape could not interrupt the request and the name stayed unchanged until success. The editor then showed confirmation and folded away. |
+| Motion | Simultaneous state changes in the heading and inventory, sidebar hover, pointer tilt and reset, number animations in Graphs and Values, search clear and interruption, and a delayed graph response. |
+| Accessibility | Reduced motion disabled effects on mobile. Clearing with Escape kept focus in the expanded search field. |
+
+I reviewed both themes and checked the layout at 320, 360, 390, 620, 621, 768, 896, 1024, 1121 and 1366 pixels. The Rename control stayed clear of the heartbeat button, with no horizontal page overflow. The local walkthrough uses an isolated simulator and briefly delays one history request to show the loading effect.
+
 ## Local 3D dashboard verification on 29 December 2026
 
 All 62 automated tests and 33 Postman assertions passed. The full `npm run test:all` run covered the four models and graph selection. After the final keyboard, Sagenex artwork and laptop hinge changes, `npm run test:acceptance` rebuilt the frontend and reran all browser and Postman checks. Both commands exited with code 0. [Read the test summaries and individual browser results](docs/studio-test-run.txt).

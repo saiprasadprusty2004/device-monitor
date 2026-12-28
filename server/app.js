@@ -55,6 +55,9 @@ export function createApp(
   app.post("/api/devices", async (req, res) =>
     res.status(201).json(await fleet.create(req.body)),
   );
+  app.post("/api/devices/:id/rename", async (req, res) =>
+    res.json(await fleet.rename(req.params.id, req.body?.name)),
+  );
   app.delete("/api/devices/:id", async (req, res) => {
     await fleet.remove(req.params.id);
     res.sendStatus(204);

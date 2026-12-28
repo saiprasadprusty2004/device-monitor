@@ -289,12 +289,7 @@ export function targetMonitor(fleet, url, external, token, saved = []) {
         throw problem(409, "That server was disconnected. Refresh the list.");
       const current = fleet.devices.get(t.id);
       if (current) return view(current, fleet.clock());
-      if (
-        [...fleet.devices.values()].some(
-          (d) => d.name.toLowerCase() === name.toLowerCase(),
-        )
-      )
-        throw problem(409, "A device with this name already exists.");
+      fleet.checkName(name);
       return fleet.save(
         {
           ...t,

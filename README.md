@@ -42,6 +42,10 @@ After a successful login, the heartbeat panel zooms and fades into the dashboard
 5. Select **Resume heartbeat**. The next fresh signal restores the device immediately. Check the recovery event and the gap in the graph. The other devices keep reporting.
 6. Open **Add device → Simulator**, set a unique name and hardware capacities, then select **Create device**. Use **Add device → Prometheus → Demo devices** for Relay 07, Orbit 08 or Render 09. These simulated devices use the same heartbeat mechanism.
 7. Use the sun or moon button for light and dark modes. The browser remembers this preference. The selected device persists for the tab session. A page reload does not restart a paused device. Its pause state and outage events also survive a backend restart.
+8. Select **Rename** beside the device details (the pencil icon on small screens). Enter a unique name up to 40 characters and press Enter or **Save name**. A checkmark confirms the save. Cancel, Escape or saving an unchanged name closes the editor without writing to the database. Renaming keeps the same device ID, heartbeat, history and Prometheus connection.
+9. Choose the trash button and confirm **Remove device**. A local simulator stops reporting and stays archived, including after restart. Removing an import only removes it from the dashboard. Its original source keeps operating and can be imported again.
+
+Move your mouse across a resource card to tilt it, or across the sidebar to highlight a device. The percentages and absolute readings pop when their displayed values change. Select **Clear search** or press Escape in the search field to dissolve the query and restore the list. Loading indicators stop when the model or graph becomes available. The operating system's reduced motion setting disables these effects.
 
 | Device | What to look for |
 | --- | --- |
@@ -51,7 +55,6 @@ After a successful login, the heartbeat panel zooms and fades into the dashboard
 | Edge 04 · MC–04 | Select **Resume heartbeat** to start the turbine. CPU activity changes the dial position, rotor speed and animated display. |
 
 The models illustrate device status and usage. Fan speeds, the drive lamps, the waveforms and the dial are visual effects. The resource cards show the readings from the simulator or the selected Prometheus target.
-8. Choose the trash button and confirm **Remove device**. A local simulator stops reporting and stays archived, including after restart. Removing an import only removes it from the dashboard. Its original source keeps operating and can be imported again.
 
 ## Import real data
 

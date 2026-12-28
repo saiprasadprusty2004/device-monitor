@@ -7,6 +7,7 @@ import {
   LayoutGrid,
 } from "lucide-react";
 import { useResource, type Device, type History, type Sample } from "./api";
+import { PopNumber, TiltCard } from "./Motion";
 const types = ["cpu", "gpu", "ram"] as const;
 const icons = { cpu: Cpu, gpu: Gpu, ram: MemoryStick };
 const fmt = (v: number) => v.toFixed(1);
@@ -55,8 +56,8 @@ function Graph({
       className="graph"
       onPointerLeave={() => setHover(undefined)}
       onPointerMove={(e) => {
-        const box = e.currentTarget.getBoundingClientRect();
-        setHover(((e.clientX - box.left) * 1000) / box.width);
+        // offsetX follows the graph's local coordinates even on a tilted card.
+        setHover((e.nativeEvent.offsetX * 1000) / e.currentTarget.clientWidth);
       }}
     >
       <svg
@@ -137,14 +138,19 @@ export function Telemetry({
         cpu:
           m.coresUsed == null ? null : (
             <>
-              {m.coresUsed.toFixed(2)} / {d.cores} cores
+              <PopNumber value={m.coresUsed.toFixed(2)} /> / {d.cores} cores
             </>
           ),
-        gpu: m.gpuMs == null ? null : <>{m.gpuMs} ms/s busy</>,
+        gpu:
+          m.gpuMs == null ? null : (
+            <>
+              <PopNumber value={m.gpuMs} /> ms/s busy
+            </>
+          ),
         ram:
           m.ramUsed == null ? null : (
             <>
-              {fmt(m.ramUsed)} / {d.ram} GiB
+              <PopNumber value={fmt(m.ramUsed)} /> / {d.ram} GiB
             </>
           ),
       }
@@ -181,10 +187,10 @@ export function Telemetry({
         </div>
       </div>
       {graph && history.error && <p role="alert">{history.error}</p>}
-      {graph && history.data && (
+      {graph && !history.error && (
         <div className="chartKey">
           Usage 0–100% <span> · </span>{" "}
-          {history.data.data.cpu.length > 0
+          {history.data && history.data.data.cpu.length > 0
             ? "Gaps indicate missing samples"
             : "Waiting for samples"}
         </div>
@@ -195,7 +201,7 @@ export function Telemetry({
           const value = m?.[key];
           const segments = Math.round((value ?? 0) * 0.36);
           return (
-            <article className={"reading " + key} key={key}>
+            <TiltCard key={key} metric={key}>
               <div className="line">
                 <h3>
                   <Icon />
@@ -209,14 +215,17 @@ export function Telemetry({
                       : d.ram && d.ram + " GiB"}
                 </span>
               </div>
-              <div className="number">
-                {value ?? "—"}
+              <div className="number" key={d.id + "-percent-" + graph}>
+                {value == null ? "—" : <PopNumber value={value} />}
                 <span>%</span>
               </div>
-              <div className="units">
+              <div className="units" key={d.id + "-units-" + graph}>
                 {absolute?.[key] ?? "Unavailable"}
                 {key === "gpu" && m?.vramUsed != null && (
-                  <span> · {fmt(m.vramUsed)} GiB VRAM</span>
+                  <span>
+                    {" "}
+                    · <PopNumber value={fmt(m.vramUsed)} /> GiB VRAM
+                  </span>
                 )}
               </div>
               {graph ? (
@@ -228,7 +237,11 @@ export function Telemetry({
                       samples={history.data.data[key]}
                     />
                   ) : (
-                    <div className="emptyGraph">
+                    <div
+                      className={
+                        history.error ? "emptyGraph" : "emptyGraph shimmer"
+                      }
+                    >
                       {history.error ? "No history" : "Loading samples…"}
                     </div>
                   )}
@@ -254,7 +267,7 @@ export function Telemetry({
                   ))}
                 </div>
               )}
-            </article>
+            </TiltCard>
           );
         })}
       </div>

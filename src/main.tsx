@@ -16,17 +16,21 @@ import {
   Download,
   ChevronDown,
   Info,
+  PencilLine,
   Trash2,
   LogOut,
 } from "lucide-react";
 import { api, useLive, lock, type Device } from "./api";
 import { Telemetry } from "./Telemetry";
+import { StateText } from "./Motion";
+import { dissolve } from "./dissolve";
 import { AddDevice } from "./AddDevice";
-import { RemoveDialog, ThemeSwitch } from "./DeviceControls";
+import { RemoveDialog, RenameDialog, ThemeSwitch } from "./DeviceControls";
 import Events from "./Events";
 import "@fontsource/ibm-plex-mono/latin-500.css";
 import "./style.css";
 import "./appearance.css";
+import "./motion.css";
 import { Access } from "./Login";
 const Machine = lazy(() => import("./Machine"));
 const icons = {
@@ -51,8 +55,8 @@ type Filter = "All" | "Online" | "Offline";
 function Status({ status }: { status: keyof typeof labels }) {
   return (
     <span className={"status " + status}>
-      <i />
-      {labels[status]}
+      <i key={status} />
+      <StateText text={labels[status]} />
     </span>
   );
 }
@@ -84,11 +88,23 @@ function App({ onReady }: { onReady?: () => void }) {
   const [search, setSearch] = useState("");
   const [adding, add] = useState<false | "create" | "live">(false);
   const [removing, remove] = useState<Device | null>(null);
+  const [renaming, rename] = useState<Device | null>(null);
+  const [renamed, markRenamed] = useState("");
   const [busy, setBusy] = useState(false);
   const [feedback, notify] = useState("");
   const [info, showInfo] = useState(false);
   const [mobile, expand] = useState(false);
   const input = useRef<HTMLInputElement>(null);
+  const dust = useRef<HTMLCanvasElement>(null);
+  const stopDust = useRef<(() => void) | undefined>(undefined);
+  useEffect(() => () => stopDust.current?.(), []);
+  function clearSearch() {
+    stopDust.current?.();
+    if (input.current && dust.current)
+      stopDust.current = dissolve(input.current, dust.current);
+    setSearch("");
+    input.current?.focus({ preventScroll: true });
+  }
   const list = useRef<HTMLDivElement>(null);
   const d = devices.find((device) => device.id === selected) ?? devices[0];
   const connected = live === "live";
@@ -111,6 +127,7 @@ function App({ onReady }: { onReady?: () => void }) {
   );
   useEffect(() => {
     function shortcut(e: KeyboardEvent) {
+      if (renaming) return;
       if (
         e.key === "/" &&
         !adding &&
@@ -128,7 +145,12 @@ function App({ onReady }: { onReady?: () => void }) {
     }
     window.addEventListener("keydown", shortcut);
     return () => window.removeEventListener("keydown", shortcut);
-  }, [adding, removing]);
+  }, [adding, removing, renaming]);
+  useEffect(() => {
+    if (!renamed) return;
+    const timer = window.setTimeout(() => markRenamed(""), 850);
+    return () => clearTimeout(timer);
+  }, [renamed]);
   useEffect(() => {
     if (!feedback) return;
     const timer = setTimeout(() => notify(""), 4000);
@@ -172,12 +194,16 @@ function App({ onReady }: { onReady?: () => void }) {
           </div>
           <div className="tools">
             <span className={"connection " + live}>
-              <i />
-              {connected
-                ? "Live"
-                : live === "connecting"
-                  ? "Connecting"
-                  : "Reconnecting"}
+              <i key={live} />
+              <StateText
+                text={
+                  connected
+                    ? "Live"
+                    : live === "connecting"
+                      ? "Connecting"
+                      : "Reconnecting"
+                }
+              />
             </span>
             <span className="clock mono">{now ? clock(now) : "--:--:--"}</span>
             <ThemeSwitch />
@@ -220,7 +246,7 @@ function App({ onReady }: { onReady?: () => void }) {
               {connected && (
                 <>
                   <i />
-                  {online} online
+                  <StateText text={online + " online"} />
                 </>
               )}
             </div>
@@ -238,15 +264,35 @@ function App({ onReady }: { onReady?: () => void }) {
           <div className="inventory">
             <div className="search">
               <Search />
-              <input
-                ref={input}
-                aria-label="Search devices"
-                placeholder="Search devices"
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-              />
+              <div className="searchText">
+                <input
+                  ref={input}
+                  aria-label="Search devices"
+                  placeholder="Search devices"
+                  value={search}
+                  onChange={(e) => {
+                    stopDust.current?.();
+                    setSearch(e.target.value);
+                  }}
+                  onKeyDown={(e) => {
+                    if (
+                      e.key === "Escape" &&
+                      search &&
+                      !e.nativeEvent.isComposing
+                    ) {
+                      e.stopPropagation();
+                      clearSearch();
+                    }
+                  }}
+                />
+                <canvas ref={dust} aria-hidden="true" hidden />
+              </div>
               {search ? (
-                <button aria-label="Clear search" onClick={() => setSearch("")}>
+                <button
+                  aria-label="Clear search"
+                  onMouseDown={(e) => e.preventDefault()}
+                  onClick={clearSearch}
+                >
                   <X />
                 </button>
               ) : (
@@ -279,7 +325,13 @@ function App({ onReady }: { onReady?: () => void }) {
                     <span className="deviceIcon">
                       <Icon />
                     </span>
-                    <span className="deviceName">
+                    <span
+                      className={
+                        renamed === item.id
+                          ? "deviceName renamed"
+                          : "deviceName"
+                      }
+                    >
                       {item.name}
                       <small>{item.type}</small>
                     </span>
@@ -292,7 +344,7 @@ function App({ onReady }: { onReady?: () => void }) {
                   No matching devices
                   <button
                     onClick={() => {
-                      setSearch("");
+                      clearSearch();
                       setFilter("All");
                     }}
                   >
@@ -319,7 +371,9 @@ function App({ onReady }: { onReady?: () => void }) {
               <span className="modelTag">{modelNumber[d.type]}</span>
               <div className="deviceHeading">
                 <div className="title">
-                  <h2>{d.name}</h2>
+                  <h2 className={renamed === d.id ? "renamed" : undefined}>
+                    {d.name}
+                  </h2>
                   <Status status={status} />
                 </div>
                 <div className="metadata">
@@ -336,6 +390,20 @@ function App({ onReady }: { onReady?: () => void }) {
                     onClick={() => showInfo(!info)}
                   >
                     <Info />
+                  </button>
+                  <em />
+                  <button
+                    className="renameButton"
+                    aria-label="Rename device"
+                    title="Rename device"
+                    aria-haspopup="dialog"
+                    disabled={!connected || busy}
+                    onClick={() => {
+                      showInfo(false);
+                      rename(d);
+                    }}
+                  >
+                    <PencilLine /> <span>Rename</span>
                   </button>
                 </div>
               </div>
@@ -360,10 +428,16 @@ function App({ onReady }: { onReady?: () => void }) {
                   {d.paused ? "Resume" : "Pause"} heartbeat
                 </button>
               )}
-              <Suspense
-                fallback={<div className="loading">Loading model…</div>}
-              >
-                <Machine device={d} connected={connected} onReady={onReady} />
+              <div className="loading shimmer" aria-hidden="true">
+                Loading model…
+              </div>
+              <Suspense fallback={null}>
+                <Machine
+                  device={d}
+                  connected={connected}
+                  onReady={onReady}
+                  obscured={!!renaming}
+                />
               </Suspense>
               {info && (
                 <div className="popover">
@@ -420,13 +494,17 @@ function App({ onReady }: { onReady?: () => void }) {
                   </svg>
                   <div>
                     <b>
-                      {!connected
-                        ? "Signal unconfirmed"
-                        : d.source === "target"
-                          ? "Last good scrape"
-                          : d.paused && status !== "offline"
-                            ? "Heartbeat paused"
-                            : "Last heartbeat"}
+                      <StateText
+                        text={
+                          !connected
+                            ? "Signal unconfirmed"
+                            : d.source === "target"
+                              ? "Last good scrape"
+                              : d.paused && status !== "offline"
+                                ? "Heartbeat paused"
+                                : "Last heartbeat"
+                        }
+                      />
                     </b>
                     <span>
                       {!connected || !d.lastSeen ? "—" : ago(now - d.lastSeen)}
@@ -456,7 +534,7 @@ function App({ onReady }: { onReady?: () => void }) {
           </div>
         )}
         {!d && !connected && (
-          <div className="loadingPanel">
+          <div className="loadingPanel shimmer">
             <Activity />
             <span>
               {live === "connecting"
@@ -470,6 +548,26 @@ function App({ onReady }: { onReady?: () => void }) {
           </div>
         )}
       </main>
+      {renaming && (
+        <RenameDialog
+          device={renaming}
+          model={modelNumber[renaming.type]}
+          closed={(saved) => {
+            if (saved) {
+              markRenamed(renaming.id);
+              if (
+                search &&
+                !(saved.name + " " + saved.type)
+                  .toLowerCase()
+                  .includes(search.trim().toLowerCase())
+              )
+                setSearch("");
+              notify("Device renamed to " + saved.name);
+            }
+            rename(null);
+          }}
+        />
+      )}
       {removing && (
         <RemoveDialog
           device={removing}

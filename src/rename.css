@@ -1,0 +1,308 @@
+.metadata .renameButton {
+  gap: 5px;
+  color: inherit;
+  font-size: inherit;
+  padding: 3px 0;
+  margin: -3px 0;
+}
+.renameButton svg {
+  width: 15px;
+  height: 15px;
+  transition: transform 300ms cubic-bezier(0.19, 0.8, 0.3, 1.5);
+}
+.metadata .renameButton:is(:hover, :focus-visible) {
+  color: var(--ink);
+}
+.metadata .renameButton:is(:hover, :focus-visible) svg {
+  color: var(--orange);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .renameButton:is(:hover, :focus-visible) svg {
+    transform: rotate(-16deg) translate(1px, -1px);
+  }
+}
+@container (max-width: 500px) {
+  .renameButton span {
+    display: none;
+  }
+  .studioView .metadata {
+    width: max-content;
+    gap: 4px;
+  }
+  .studioView .metadata em {
+    margin: 0 2px;
+  }
+  .metadata button {
+    min-height: 24px;
+    margin-block: -4px;
+    width: 24px;
+  }
+}
+
+dialog.renameDialog {
+  --from-x: 0px;
+  --from-y: -50px;
+  --slide-x: clamp(-80px, calc(var(--from-x) * 0.22), 80px);
+  --slide-y: clamp(-86px, calc(var(--from-y) * 0.22), 86px);
+  width: min(422px, 92vw);
+  border: 1px solid var(--line);
+  /* Keep the entering panel on one layer, without a large blurred shadow. */
+  box-shadow: none;
+  overflow-wrap: anywhere;
+  will-change: transform, opacity;
+  animation: labelUnfold 320ms cubic-bezier(0.32, 0.12, 0.25, 1) both;
+}
+.renameDialog::backdrop {
+  /* A single dim layer avoids blurring the full WebGL scene every frame. */
+  backdrop-filter: none;
+  background: rgb(17 19 18 / 0.42);
+  animation: veilIn 200ms ease-out both;
+}
+.renameDialog h2,
+.modelStamp {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.renameDialog h2 svg {
+  color: var(--orange);
+}
+.modelStamp {
+  font-size: 12px;
+  gap: 8px;
+  color: var(--muted);
+}
+.modelStamp::before {
+  content: "";
+  display: block;
+  width: 4px;
+  height: 12px;
+  background: var(--orange);
+  transform: skew(-21deg);
+  box-shadow:
+    -6px 0 var(--ink),
+    -12px 0 var(--ink);
+}
+.namePlate {
+  display: block;
+  position: relative;
+  overflow: hidden;
+  margin: 25px 0 0;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--page);
+  padding: 15px 16px 22px;
+}
+.namePlate .line {
+  color: var(--muted);
+  font-size: 12px;
+}
+.namePlate .mono {
+  font-size: 11px;
+}
+.namePlate::before {
+  content: "";
+  position: absolute;
+  inset: auto 0 0;
+  height: 11px;
+  opacity: 0.5;
+  background:
+    repeating-linear-gradient(90deg, var(--muted) 0 1px, transparent 1px 40px),
+    repeating-linear-gradient(90deg, var(--muted) 0 1px, transparent 1px 8px)
+      bottom / 100% 6px no-repeat;
+}
+.namePlate:focus-within {
+  outline: 2px solid var(--orange);
+  outline-offset: 2px;
+}
+.renameDialog .namePlate input {
+  margin-top: 8px;
+  font-size: clamp(21px, 4vw, 27px);
+  line-height: 1.2;
+  font-weight: 575;
+  letter-spacing: -0.05em;
+  color: var(--ink);
+  border: none;
+  padding: 0;
+  background: transparent;
+  outline: none;
+  caret-color: var(--orange);
+}
+.namePlate input::selection {
+  color: var(--ink);
+  background: color-mix(in srgb, var(--orange) 27%, transparent);
+}
+.renameDialog .actions .primary {
+  min-width: 115px;
+}
+.renameDialog .actions button {
+  box-shadow: none;
+}
+.renameDialog.cancelling {
+  animation: labelCancel 250ms cubic-bezier(0.48, 0.01, 0.65, 1) both;
+}
+.renameDialog.cancelling::backdrop {
+  animation: veilOut 240ms ease-in both;
+}
+.renameDialog :is(.secondary, .primary):disabled {
+  transition: opacity 150ms;
+}
+.renameDialog.cancelling .secondary,
+.renameDialog.saving .primary,
+.renameDialog.saved .primary {
+  opacity: 1;
+}
+.renameDialog.saving .primary {
+  position: relative;
+  overflow: hidden;
+}
+.renameDialog.saving .primary::after {
+  content: "";
+  position: absolute;
+  inset: auto 0 0;
+  height: 3px;
+  background: #fff;
+  animation: pendingLine 650ms linear infinite;
+}
+.renameDialog.saved {
+  animation: labelFold 610ms ease-in-out both;
+}
+.renameDialog.saved::backdrop {
+  animation: veilOut 260ms 345ms ease-in both;
+}
+.saved .namePlate::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  box-shadow: inset -3px 0 var(--orange);
+  background: linear-gradient(90deg, transparent 69%, #ff60001a 92%, #ff60004d);
+  animation: printName 380ms cubic-bezier(0.28, 0.55, 0.36, 1) both;
+}
+.saved .namePlate {
+  outline: none;
+}
+.renameDialog.saved .primary {
+  color: var(--panel);
+  background: var(--ink);
+  border-color: var(--ink);
+  animation: confirmPop 335ms ease-out both;
+}
+.saved .primary svg {
+  stroke-dasharray: 25;
+  animation: drawTick 235ms ease-out both;
+}
+.renamed {
+  animation: freshLabel 650ms ease-out;
+}
+@keyframes labelUnfold {
+  0% {
+    opacity: 0.16;
+    transform: translate3d(var(--slide-x), var(--slide-y), 0) scale(0.8);
+  }
+  78% {
+    opacity: 1;
+    transform: translate3d(0, 2px, 0) scale(1.012);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+@keyframes labelCancel {
+  0% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  35% {
+    opacity: 0.9;
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(var(--slide-x), var(--slide-y), 0) scale(0.75);
+  }
+}
+@keyframes labelFold {
+  0% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  17% {
+    opacity: 1;
+    transform: translate3d(0, 3px, 0) scale(0.977);
+  }
+  51% {
+    opacity: 1;
+    transform: translate3d(0, -5px, 0) scale(1.009);
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(var(--slide-x), var(--slide-y), 0) scale(0.67);
+  }
+}
+@keyframes confirmPop {
+  0% {
+    transform: scale(0.92);
+  }
+  55% {
+    transform: scale(1.06);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+@keyframes pendingLine {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(100%);
+  }
+}
+@keyframes printName {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(32%);
+  }
+}
+@keyframes drawTick {
+  from {
+    stroke-dashoffset: 25;
+  }
+}
+@keyframes veilIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@keyframes veilOut {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  dialog.renameDialog::backdrop {
+    animation: none;
+  }
+}
+@keyframes freshLabel {
+  0% {
+    color: var(--orange);
+    transform: translateY(4px);
+    opacity: 0.6;
+  }
+  28% {
+    color: var(--orange);
+    transform: translateY(-1px);
+  }
+  100% {
+    transform: none;
+  }
+}

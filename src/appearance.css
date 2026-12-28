@@ -234,7 +234,7 @@ dialog {
     .importList p,
     .metadata,
     .metadata button,
-    .lastSeen span,
+    .lastSeen div > span,
     .rotateHint,
     .units,
     .event time,
@@ -452,7 +452,7 @@ dialog {
     radial-gradient(ellipse at 48% 44%, #3d413d, #191b1a 65%, #111212 98%);
 }
 .studioView .machine {
-  inset: 85px 0 43px;
+  inset: 91px 0 43px;
 }
 .studioView .deviceHeading {
   padding-left: 48px;
@@ -570,7 +570,7 @@ dialog {
   .studioView .lastSeen b {
     display: block;
   }
-  .studioView .lastSeen span {
+  .studioView .lastSeen div > span {
     display: block;
     max-width: 170px;
   }
@@ -593,7 +593,7 @@ dialog {
     max-width: calc(100% - 72px);
   }
   .studioView .machine {
-    inset: 71px 0 99px;
+    inset: 75px 0 99px;
   }
   .modelZoom {
     bottom: 55px;
@@ -602,7 +602,7 @@ dialog {
     width: 42px;
     height: 35px;
   }
-  .studioView .lastSeen span {
+  .studioView .lastSeen div > span {
     max-width: 130px;
   }
   .studioView .title .status {

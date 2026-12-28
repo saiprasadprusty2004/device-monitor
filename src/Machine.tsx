@@ -16,15 +16,17 @@ export default function Machine({
   device: d,
   connected,
   onReady,
+  obscured,
 }: {
   device: Device;
   connected: boolean;
   onReady?: () => void;
+  obscured: boolean;
 }) {
   const [failed, fail] = useState(false);
   const host = useRef<HTMLDivElement>(null);
-  const data = useRef({ d, connected, onReady });
-  data.current = { d, connected, onReady };
+  const data = useRef({ d, connected, onReady, obscured });
+  data.current = { d, connected, onReady, obscured };
   const rotation = useRef({ ...angles[d.type] });
   const zoom = useRef(1);
 
@@ -97,7 +99,19 @@ export default function Machine({
     function render(now: number) {
       frame = requestAnimationFrame(render);
       if (!visible || document.hidden || now - prev < 15) return;
-      const { d, connected, onReady } = data.current;
+      const { d, connected, onReady, obscured } = data.current;
+      const state = connected ? d.status : "unknown";
+      // While the editor covers the model, keep the last frame unless a
+      // resize, device change or live status change needs a fresh one.
+      if (
+        obscured &&
+        previousState &&
+        key === d.id &&
+        canvas.dataset.state === state
+      ) {
+        prev = now;
+        return;
+      }
       // During login the compositor scales the first complete scene. Avoid
       // competing WebGL draws until the zoom ends, except after a resize.
       if (onReady && previousState) {
@@ -128,7 +142,6 @@ export default function Machine({
         last = 0;
         entered = 0;
       }
-      const state = connected ? d.status : "unknown";
       const active = state === "online" || state === "late";
       const still = motion.matches || !!onReady;
       const level = (d.metrics?.cpu ?? 0) / 100;

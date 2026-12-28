@@ -32,8 +32,7 @@ export function seeds(now) {
 export function problem(status, message) {
   return Object.assign(new Error(message), { status });
 }
-export function validate(data) {
-  const { name, type, cores, vram, ram } = data ?? {};
+function validateName(name) {
   if (
     typeof name !== "string" ||
     !name.trim() ||
@@ -41,6 +40,11 @@ export function validate(data) {
     /[\x00-\x1F]/.test(name)
   )
     throw problem(400, "Enter a device name up to 40 characters.");
+  return name.trim();
+}
+export function validate(data) {
+  const { type, cores, vram, ram } = data ?? {};
+  const name = validateName(data?.name);
   if (!["Workstation", "Server", "Mini PC", "Laptop"].includes(type))
     throw problem(400, "Choose a device type.");
   for (const [value, limit, field] of [
@@ -54,7 +58,7 @@ export function validate(data) {
         field + " must be an integer between 1 and " + limit + ".",
       );
   }
-  return { name: name.trim(), type, cores, vram, ram };
+  return { name, type, cores, vram, ram };
 }
 export function readings(d) {
   const phase = [...d.id].reduce((n, c) => (n * 31 + c.charCodeAt(0)) % 997, 0);
@@ -143,15 +147,25 @@ export class Fleet extends EventEmitter {
     this.emit("update");
     return view(d, this.clock());
   }
+  checkName(name, exceptId) {
+    for (const d of this.devices.values()) {
+      if (d.id !== exceptId && d.name.toLowerCase() === name.toLowerCase())
+        throw problem(409, "A device with this name already exists.");
+    }
+  }
+  rename(id, value) {
+    return this.write(() => {
+      const device = this.device(id);
+      const name = validateName(value);
+      if (name === device.name) return view(device, this.clock());
+      this.checkName(name, id);
+      return this.save({ ...device, name }, null, this.clock());
+    });
+  }
   create(data) {
     return this.write(() => {
       const config = validate(data);
-      if (
-        [...this.devices.values()].some(
-          (d) => d.name.toLowerCase() === config.name.toLowerCase(),
-        )
-      )
-        throw problem(409, "A device with this name already exists.");
+      this.checkName(config.name);
       const now = this.clock();
       return this.save(
         {

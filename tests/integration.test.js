@@ -65,8 +65,10 @@ it("creates an outage gap, persists settings across an app restart, and resumes 
   await post(path + "/heartbeat", { paused: true });
   await sleep(7000);
   expect((await stack.get(path)).status).toBe("offline");
+  await post(path + "/rename", { name: "Sleeping server" });
   await stack.restart();
   expect(await stack.get(path)).toMatchObject({
+    name: "Sleeping server",
     paused: true,
     status: "offline",
     ram: 64,
@@ -113,6 +115,16 @@ it("tests, saves and reopens a pasted Prometheus link without losing live device
     name: "Connected Linux",
   });
   expect(device.metrics.ramUsed).toBeGreaterThan(0);
+  const renamed = await post("devices/" + device.id + "/rename", {
+    name: "Telemetry / West",
+  });
+  expect(renamed).toMatchObject({
+    id: device.id,
+    name: "Telemetry / West",
+    server: url,
+    instance: device.instance,
+    job: device.job,
+  });
   await stack.restart();
   expect((await stack.get("targets")).sources).toEqual([url]);
   await expect
@@ -120,6 +132,17 @@ it("tests, saves and reopens a pasted Prometheus link without losing live device
       timeout: 12000,
     })
     .toBe("online");
+  const restored = await stack.get("devices/" + device.id);
+  expect(restored).toMatchObject({
+    name: "Telemetry / West",
+    server: url,
+    instance: device.instance,
+    job: device.job,
+  });
+  expect(restored.metrics.ramUsed).toBeGreaterThan(0);
+  expect(
+    (await stack.get("devices/" + device.id + "/history")).data.ram.length,
+  ).toBeGreaterThan(0);
   const busy = await stack.send("/api/targets/disconnect", {
     method: "POST",
     headers: { "Content-Type": "application/json" },

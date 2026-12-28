@@ -68,6 +68,10 @@ describe("access control", () => {
     ])
       await guest.get(path).expect(401);
     await guest.delete(prefix).expect(401);
+    await guest
+      .post(prefix + "/rename")
+      .send({ name: "Anonymous" })
+      .expect(401);
     await guest.post("/api/devices").send(config).expect(401);
     for (const path of ["connect", "disconnect"])
       await guest
@@ -110,6 +114,65 @@ describe("access control", () => {
   });
 });
 describe("inventory and hardware", () => {
+  it("renames an offline device in place without changing its history or settings", async () => {
+    await pulse(true);
+    await advance(7000);
+    const original = (await http.get(prefix)).body;
+    const after = await http
+      .post(prefix + "/rename")
+      .send({ name: "  Desk / A  ", source: "target", paused: false, cores: 1 })
+      .expect(200);
+    expect(after.body).toEqual({ ...original, name: "Desk / A" });
+    expect(events.map((e) => e.kind)).toEqual(["offline"]);
+    expect((await http.get(prefix)).body).toEqual(after.body);
+    await http
+      .post(prefix + "/rename")
+      .send({ name: "desk / a" })
+      .expect(200);
+    await http
+      .post("/api/devices")
+      .send({ ...config, name: "Studio 01" })
+      .expect(201);
+  });
+  it("validates names, rejects missing, hidden and conflicting devices and never writes a failed rename", async () => {
+    for (const name of ["", "   ", "a".repeat(41), "bad\nname", null, {}, 3])
+      await http
+        .post(prefix + "/rename")
+        .send({ name })
+        .expect(400);
+    await http
+      .post(prefix + "/rename")
+      .send({ name: " RENDER 02 " })
+      .expect(409);
+    await http
+      .post(prefix + "/rename")
+      .set("Sec-Fetch-Site", "cross-site")
+      .send({ name: "Elsewhere" })
+      .expect(403);
+    for (const id of ["missing", "relay-07"])
+      await http
+        .post("/api/devices/" + id + "/rename")
+        .send({ name: "Elsewhere" })
+        .expect(404);
+    expect(fleet.device("studio-01").name).toBe("Studio 01");
+  });
+  it("serializes competing renames and leaves the original in memory if saving fails", async () => {
+    const results = await Promise.all(
+      ["studio-01", "atlas-03"].map((id) =>
+        http.post("/api/devices/" + id + "/rename").send({ name: "Desk 7" }),
+      ),
+    );
+    expect(results.map((r) => r.status).sort()).toEqual([200, 409]);
+    const old = fleet.device("render-02");
+    vi.spyOn(fleet.store, "save").mockRejectedValueOnce(
+      problem(503, "Save failed."),
+    );
+    await http
+      .post("/api/devices/render-02/rename")
+      .send({ name: "New name" })
+      .expect(503);
+    expect(fleet.device("render-02")).toEqual(old);
+  });
   it("removes the simulator, stops its series and releases its name", async () => {
     await http.delete(prefix).expect(204);
     await advance(8000);

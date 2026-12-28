@@ -13,6 +13,7 @@ Log in first. Send the returned session cookie on subsequent requests, including
 | `GET /api/devices` | Current server time and visible device snapshots as `{now,devices}`. |
 | `GET /api/devices/:id` | One visible device, including capacity, state and readings. |
 | `POST /api/devices` | Creates a simulator and returns its device record with HTTP 201. |
+| `POST /api/devices/:id/rename` | Send `{"name":"Edit suite"}` to change the dashboard label and receive the updated device. The name is trimmed and must contain 1–40 characters without control characters. Invalid names return 400, absent devices return 404 and case-insensitive name conflicts return 409. The ID, history and Prometheus labels stay unchanged. |
 | `DELETE /api/devices/:id` | Removes a device and returns 204. A removed import is eligible for discovery again. A missing or previously removed device returns 404. |
 | `GET /api/targets` | Returns available `targets`, saved server URLs in `sources`, the existing environment configuration flag `external` and unreachable server names in `errors`. The optional local demo adds `demoLink`. |
 | `POST /api/targets/connect` | Accepts `{"url":"https://metrics.example.org"}` and an optional `token`. Checks active targets and an instant query for `up` before saving. Returns the normalized URL, available target count and first available ID, if any. A successful reconnect replaces the saved credential. |
