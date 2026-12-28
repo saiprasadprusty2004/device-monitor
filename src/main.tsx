@@ -35,6 +35,12 @@ const icons = {
   Server: Server,
   "Mini PC": HardDrive,
 };
+const modelNumber = {
+  Workstation: "WS–01",
+  Server: "SR–02",
+  Laptop: "LT–03",
+  "Mini PC": "MC–04",
+};
 const labels = {
   online: "Online",
   late: "Signal late",
@@ -305,8 +311,12 @@ function App({ onReady }: { onReady?: () => void }) {
         </aside>
         {d && (
           <div className="detail">
-            <section className={"stage " + status} aria-label="Selected device">
+            <section
+              className={"stage studioView " + status}
+              aria-label="Selected device"
+            >
               <div className="grid" aria-hidden="true" />
+              <span className="modelTag">{modelNumber[d.type]}</span>
               <div className="deviceHeading">
                 <div className="title">
                   <h2>{d.name}</h2>

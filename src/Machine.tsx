@@ -2,7 +2,15 @@ import { useEffect, useRef, useState } from "react";
 import * as T from "three";
 import type { Device } from "./api";
 import { buildMachine, dispose, angles } from "./model";
-import { Monitor, Server, Laptop, HardDrive } from "lucide-react";
+import {
+  Monitor,
+  Server,
+  Laptop,
+  HardDrive,
+  Minus,
+  Plus,
+  Scan,
+} from "lucide-react";
 
 export default function Machine({
   device: d,
@@ -18,6 +26,8 @@ export default function Machine({
   const data = useRef({ d, connected, onReady });
   data.current = { d, connected, onReady };
   const rotation = useRef({ ...angles[d.type] });
+  const zoom = useRef(1);
+
   const Icon = { Workstation: Monitor, Laptop, "Mini PC": HardDrive, Server }[
     d.type
   ];
@@ -43,14 +53,10 @@ export default function Machine({
     canvas.setAttribute("aria-hidden", "true");
     el.appendChild(canvas);
     const scene = new T.Scene();
-    const camera = new T.OrthographicCamera(-5, 5, 3, -3, 0.1, 100);
-    camera.position.set(0, 0, 12);
-    const ambient = new T.HemisphereLight(0xfffefa, 0xc3cad3, 1.82);
-    const main = new T.DirectionalLight(0xfffdf8, 2.13);
-    main.position.set(-3, 6, 4);
-    const rim = new T.DirectionalLight(0xfffdfc, 1.1);
-    rim.position.set(1, 3, -4);
-    scene.add(ambient, main, rim);
+    const camera = new T.PerspectiveCamera(12, 1, 0.1, 200);
+    const distance = 27,
+      halfHeight = 2.69;
+    let halfWidth = halfHeight;
     const rig = new T.Group();
     rig.rotation.order = "XYZ";
     scene.add(rig);
@@ -67,7 +73,8 @@ export default function Machine({
       beat = 0,
       last = 0,
       dim = 0,
-      load = 0;
+      load = 0,
+      magnification = 1;
     let previousState = "";
     let steadyFrames = 0;
     let notified = false;
@@ -76,12 +83,7 @@ export default function Machine({
       if (!w || !h) return;
       renderer.setPixelRatio(Math.min(devicePixelRatio, 1.8));
       renderer.setSize(w, h, false);
-      const half = Math.max(2.69, (3.71 * h) / w);
-      camera.top = half;
-      camera.bottom = -half;
-      camera.left = (-half * w) / h;
-      camera.right = (half * w) / h;
-      camera.updateProjectionMatrix();
+      halfWidth = (halfHeight * w) / h;
       // Resizing clears WebGL's drawing buffer even if the device is stationary.
       previousState = "";
     }
@@ -119,6 +121,7 @@ export default function Machine({
         key = d.id;
         rig.add(model.group);
         rotation.current = { ...angles[d.type] };
+        zoom.current = magnification = 1;
         dim = 0;
         speed = 0;
         load = 0;
@@ -139,45 +142,34 @@ export default function Machine({
       rig.rotation.x += (target.pitch - rig.rotation.x) * blend;
       entered = still ? 1 : Math.min(1, entered + dt * 2.3);
       const entry = (1 - entered) ** 3;
-      rig.position.y = -0.055 - 0.68 * entry;
-      rig.position.x = 0.77 * entry;
       // Keep the full case in frame when the user turns a long side towards the camera.
-      rig.scale.setScalar(model.fit(rig.rotation) * (1 - 0.18 * entry));
+      magnification +=
+        (zoom.current - magnification) * (still ? 1 : 1 - Math.exp(-dt * 11));
+      rig.scale.setScalar(
+        model.fit(rig.rotation, halfHeight, halfWidth, distance) *
+          (1 - 0.18 * entry) *
+          magnification,
+      );
+      rig.position.y = -0.68 * entry;
+      rig.position.x = 0.77 * entry;
       dim += ((active ? 1 : 0) - dim) * blend;
       load += (level - load) * blend;
-      speed += ((active && !still ? 0.85 + load * 5 : 0) - speed) * blend;
+      const angularSpeed = state === "late" ? 0.67 : 1.15 + load * 8;
+      speed +=
+        ((active && !still ? angularSpeed : 0) - speed) *
+        (still ? 1 : 1 - Math.exp(-dt * 3.6));
       if (!still && speed > 0.01)
         model.rotors.forEach(
           (rotor, i) => (rotor.rotation.z -= speed * dt * (1 + i * 0.13)),
         );
-      model.led.color.set(
-        state === "online"
-          ? 0x25ef7c
-          : state === "late"
-            ? 0xff9a08
-            : state === "offline"
-              ? 0xd24328
-              : 0x878787,
-      );
-      if (!still && state === "online")
-        model.led.color.multiplyScalar(0.65 + beat * 2);
       beat = Math.max(0, beat - dt * 2);
-      model.screen.color.set(0xffffff).multiplyScalar(0.004 + dim);
-      model.axis.color.set(0xff560c).multiplyScalar(dim);
-      model.switches.forEach((b) => (b.position.z = 0.012 + (1 - dim) * 0.04));
-      model.bars.forEach((b, i) => {
-        b.scale.y =
-          0.06 +
-          dim *
-            (0.19 + load * 0.91) *
-            (0.71 + 0.29 * Math.sin(i * 2.22 + (still ? 0 : elapsed * 5)));
-        b.position.y = b.scale.y * 0.5;
-        b.visible = dim > 0.025;
-      });
       const fanState = still ? "reduced" : speed > 0.01 ? "running" : "stopped";
+      const dark = document.documentElement.dataset.theme === "dark";
       const signature = [
         state,
         key,
+        dark,
+        zoom.current,
         d.lastSeen,
         fanState,
         el.clientWidth,
@@ -192,15 +184,46 @@ export default function Machine({
             entered === 1 &&
             speed < 0.01 &&
             dim < 0.005 &&
+            Math.abs(zoom.current - magnification) < 0.001 &&
             Math.abs(target.yaw - rig.rotation.y) < 0.001 &&
             Math.abs(target.pitch - rig.rotation.x) < 0.001))
       )
         return;
       previousState = signature;
+      model.update({
+        state,
+        still,
+        dt,
+        elapsed,
+        load,
+        beat,
+        dim,
+        dark,
+        gpu: (d.metrics?.gpu ?? 0) / 100,
+      });
+      // Match the fitted frustum while keeping perspective constant as we zoom.
+      camera.position.z = distance * rig.scale.x;
+      camera.fov = T.MathUtils.radToDeg(
+        2 * Math.atan(halfHeight / camera.position.z),
+      );
+      camera.setViewOffset(
+        halfWidth * 2,
+        halfHeight * 2,
+        model.center.x * rig.scale.x,
+        -model.center.y * rig.scale.x,
+        halfWidth * 2,
+        halfHeight * 2,
+      );
       renderer.render(scene, camera);
+      canvas.dataset.zoom = magnification.toFixed(2);
       canvas.dataset.state = state;
       canvas.dataset.model = d.type;
       canvas.dataset.fan = fanState;
+      if (model.hinge) {
+        const angle = model.hinge.rotation.x;
+        canvas.dataset.lid =
+          angle <= -0.215 ? "open" : active ? "opening" : "sleep";
+      } else delete canvas.dataset.lid;
     }
     const lost = () => fail(true);
     canvas.addEventListener("webglcontextlost", lost);
@@ -215,7 +238,14 @@ export default function Machine({
       canvas.remove();
     };
   }, [failed]);
-  const drag = useRef<{ x: number; y: number } | null>(null);
+  const pointers = useRef(new Map<number, { x: number; y: number }>());
+  function reset() {
+    rotation.current = { ...angles[d.type] };
+    zoom.current = 1;
+  }
+  function adjustZoom(value: number) {
+    zoom.current = T.MathUtils.clamp(value, 0.7, 1.65);
+  }
   function move(x: number, y: number) {
     rotation.current.yaw += x * 0.012;
     rotation.current.pitch = T.MathUtils.clamp(
@@ -232,36 +262,82 @@ export default function Machine({
       </div>
     );
   return (
-    <div
-      className="machine"
-      ref={host}
-      role="group"
-      aria-label="3D device. Drag or use arrow keys to rotate. Double click or press Home to reset."
-      tabIndex={0}
-      onPointerDown={(e) => {
-        e.currentTarget.setPointerCapture(e.pointerId);
-        drag.current = { x: e.clientX, y: e.clientY };
-      }}
-      onPointerMove={(e) => {
-        if (!drag.current) return;
-        move(e.clientX - drag.current.x, e.clientY - drag.current.y);
-        drag.current = { x: e.clientX, y: e.clientY };
-      }}
-      onLostPointerCapture={() => (drag.current = null)}
-      onDoubleClick={() => (rotation.current = { ...angles[d.type] })}
-      onKeyDown={(e) => {
-        if (e.key === "Home") {
-          e.preventDefault();
-          rotation.current = { ...angles[d.type] };
-        }
-        if (e.key.startsWith("Arrow")) {
-          e.preventDefault();
-          move(
-            e.key === "ArrowRight" ? 15 : e.key === "ArrowLeft" ? -15 : 0,
-            e.key === "ArrowUp" ? 15 : e.key === "ArrowDown" ? -15 : 0,
-          );
-        }
-      }}
-    />
+    <>
+      <div
+        className="machine"
+        ref={host}
+        role="group"
+        aria-label="3D device. Drag or use arrow keys to rotate. Double click or press Home to reset."
+        aria-description={"Use plus and minus or pinch to zoom."}
+        tabIndex={0}
+        onPointerDown={(e) => {
+          e.currentTarget.setPointerCapture(e.pointerId);
+          pointers.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+        }}
+        onPointerMove={(e) => {
+          const p = pointers.current.get(e.pointerId);
+          if (!p) return;
+          const other =
+            pointers.current.size === 2
+              ? Array.from(pointers.current.values()).find((v) => v !== p)
+              : undefined;
+          if (other) {
+            const length = Math.hypot(other.x - p.x, other.y - p.y);
+            if (length > 0)
+              adjustZoom(
+                (zoom.current *
+                  Math.hypot(other.x - e.clientX, other.y - e.clientY)) /
+                  length,
+              );
+          } else if (pointers.current.size === 1) {
+            move(e.clientX - p.x, e.clientY - p.y);
+          }
+          p.x = e.clientX;
+          p.y = e.clientY;
+        }}
+        onLostPointerCapture={(e) => pointers.current.delete(e.pointerId)}
+        onDoubleClick={reset}
+        onKeyDown={(e) => {
+          if (!e.ctrlKey && !e.metaKey && ["+", "=", "-"].includes(e.key)) {
+            e.preventDefault();
+            adjustZoom(zoom.current + (e.key === "-" ? -0.15 : 0.15));
+          }
+          if (e.key === "Home") {
+            e.preventDefault();
+            reset();
+          }
+          if (e.key.startsWith("Arrow")) {
+            e.preventDefault();
+            move(
+              e.key === "ArrowRight" ? 15 : e.key === "ArrowLeft" ? -15 : 0,
+              e.key === "ArrowUp" ? 15 : e.key === "ArrowDown" ? -15 : 0,
+            );
+          }
+        }}
+      />
+      <div className="modelZoom" role="group" aria-label="Device view">
+        <button
+          aria-label="Zoom out"
+          title="Zoom out (−)"
+          onClick={() => adjustZoom(zoom.current - 0.15)}
+        >
+          <Minus />
+        </button>
+        <button
+          aria-label="Reset view"
+          title="Reset view (Home)"
+          onClick={reset}
+        >
+          <Scan />
+        </button>
+        <button
+          aria-label="Zoom in"
+          title="Zoom in (+)"
+          onClick={() => adjustZoom(zoom.current + 0.15)}
+        >
+          <Plus />
+        </button>
+      </div>
+    </>
   );
 }

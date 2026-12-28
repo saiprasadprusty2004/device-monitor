@@ -436,3 +436,180 @@ dialog {
     gap: 5px;
   }
 }
+
+.stage.studioView {
+  container-type: inline-size;
+  height: clamp(372px, 33vw, 494px);
+}
+.studioView .grid {
+  background:
+    radial-gradient(#76787145 0.73px, transparent 1px) center/16px 16px,
+    radial-gradient(ellipse at 48% 44%, #fff 5%, #e7e7e2 92%);
+}
+[data-theme="dark"] .studioView .grid {
+  background:
+    radial-gradient(#deded942 0.73px, transparent 1px) center/16px 16px,
+    radial-gradient(ellipse at 48% 44%, #3d413d, #191b1a 65%, #111212 98%);
+}
+.studioView .machine {
+  inset: 85px 0 43px;
+}
+.studioView .deviceHeading {
+  padding-left: 48px;
+  max-width: calc(100% - 184px);
+}
+.studioView:has(.pulseControl) .deviceHeading {
+  max-width: calc(100% - 360px);
+}
+.studioView .deviceHeading::before {
+  content: "";
+  position: absolute;
+  left: 5px;
+  top: 0.44em;
+  background: currentColor;
+  width: 8px;
+  height: 22px;
+  transform: skew(-22deg);
+  box-shadow:
+    12px 0 currentColor,
+    24px 0 var(--orange);
+}
+.studioView .title .status {
+  border: 0;
+  padding: 0;
+  font-size: 15px;
+  gap: 8px;
+  background: none;
+  white-space: nowrap;
+}
+.studioView .status i {
+  width: 9px;
+  height: 9px;
+}
+.studioView .metadata em {
+  height: 13px;
+  width: 1px;
+  transform: skew(-22deg);
+  border-radius: 0;
+  margin: 0 4px;
+}
+.modelTag {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  font-weight: 670;
+  letter-spacing: -0.02em;
+  font-size: 16px;
+  position: absolute;
+  top: 31px;
+  right: 80px;
+}
+.modelTag::before {
+  content: "";
+  background: var(--orange);
+  width: 15px;
+  height: 12px;
+  border-radius: 3px;
+}
+.studioView:has(.pulseControl) .modelTag {
+  right: 258px;
+}
+.studioView .stageFoot {
+  align-items: center;
+}
+.studioView .lastSeen b {
+  display: inline;
+  margin-right: 6px;
+}
+.modelZoom {
+  display: flex;
+  position: absolute;
+  bottom: 14px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 1px;
+  border-radius: 9px;
+  border: 1px solid color-mix(in srgb, currentColor 13%, transparent);
+  background: color-mix(in srgb, var(--panel) 68%, transparent);
+}
+.modelZoom button {
+  width: 36px;
+  height: 32px;
+  border-radius: 7px;
+  display: grid;
+  place-items: center;
+}
+.modelZoom button:hover {
+  background: color-mix(in srgb, currentColor 10%, transparent);
+}
+.modelZoom button:active {
+  color: var(--orange);
+}
+.modelZoom svg {
+  width: 16px;
+  height: 16px;
+}
+@media (max-width: 1120px) {
+  .modelTag {
+    top: 26px;
+  }
+}
+@container (max-width:780px) {
+  .studioView .modelTag {
+    display: none;
+  }
+  .studioView .deviceHeading {
+    max-width: calc(100% - 83px);
+  }
+  .studioView:has(.pulseControl) .deviceHeading {
+    max-width: calc(100% - 259px);
+  }
+  .studioView .title .status {
+    font-size: 13px;
+  }
+  .studioView .lastSeen b {
+    display: block;
+  }
+  .studioView .lastSeen span {
+    display: block;
+    max-width: 170px;
+  }
+  .studioView .deviceHeading {
+    padding-left: 0;
+  }
+  .studioView .deviceHeading::before {
+    display: none;
+  }
+  .studioView .machine {
+    inset: 80px 0 50px;
+  }
+}
+@media (max-width: 620px) {
+  .stage.studioView {
+    height: 345px;
+  }
+  .studioView .deviceHeading,
+  .studioView:has(.pulseControl) .deviceHeading {
+    max-width: calc(100% - 72px);
+  }
+  .studioView .machine {
+    inset: 71px 0 99px;
+  }
+  .modelZoom {
+    bottom: 55px;
+  }
+  .modelZoom button {
+    width: 42px;
+    height: 35px;
+  }
+  .studioView .lastSeen span {
+    max-width: 130px;
+  }
+  .studioView .title .status {
+    font-size: 12px;
+  }
+  .studioView .metadata {
+    gap: 5px;
+    font-size: 11px;
+  }
+}

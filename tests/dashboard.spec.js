@@ -283,6 +283,124 @@ test("imports a demo Prometheus series and opens history without changing select
   await expect(page.getByLabel("Graph time window")).toHaveValue("1");
   await expect(page.locator(studio)).toContainText(name);
 });
+// Sample the screen area in the rendered canvas so a broken shader or a
+// blank display fails even if the status text and canvas attributes update.
+async function screenPixels(canvas) {
+  const image = await canvas.screenshot();
+  return canvas.evaluate(async (_, png) => {
+    const img = new Image();
+    img.src = "data:image/png;base64," + png;
+    await img.decode();
+    const ctx = document.createElement("canvas").getContext("2d");
+    ctx.canvas.width = img.width;
+    ctx.canvas.height = img.height;
+    ctx.drawImage(img, 0, 0);
+    const { data } = ctx.getImageData(
+      img.width * 0.55,
+      img.height * 0.41,
+      img.width * 0.23,
+      img.height * 0.45,
+    );
+    const count = { green: 0, amber: 0, red: 0 };
+    for (let i = 0; i < data.length; i += 4) {
+      const r = data[i],
+        g = data[i + 1],
+        b = data[i + 2];
+      if (g > 115 && g > r * 1.4 && g > b * 1.1) count.green++;
+      if (r > 138 && g > 95 && r > g * 1.16 && g > b * 1.35) count.amber++;
+      if (r > 105 && g < r * 0.52 && b < r * 0.55) count.red++;
+    }
+    return count;
+  }, image.toString("base64"));
+}
+
+test("SR–02 display, fans and zoom follow the simulated server in both themes", async ({
+  page,
+}, testInfo) => {
+  const capture = async (state) =>
+    testInfo.attach("SR-02-" + state, {
+      body: await page.locator(".studioView").screenshot(),
+      contentType: "image/png",
+    });
+  const errors = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  page.on("console", (m) => {
+    if (m.type() === "error" && /shader|WebGL/i.test(m.text()))
+      errors.push(m.text());
+  });
+  await page.emulateMedia({ colorScheme: "light" });
+  await ready(page);
+  await page.locator(".deviceRow").filter({ hasText: "Render 02" }).click();
+  const model = page.locator("canvas[data-model=Server]");
+  await expect(model).toHaveAttribute("data-fan", "running");
+  await expect(page.locator(".modelTag")).toHaveText("SR–02");
+  await button(page, "Zoom in").click();
+  await expect(model).toHaveAttribute("data-zoom", "1.15");
+  await button(page, "Reset view").click();
+  await expect(model).toHaveAttribute("data-zoom", "1.00");
+  await expect
+    .poll(async () => (await screenPixels(model)).green)
+    .toBeGreaterThan(12);
+  await capture("online");
+  await button(page, "Switch to dark mode").click();
+  try {
+    await button(page, "Pause heartbeat").click();
+    await expect(model).toHaveAttribute("data-state", "late");
+    await expect
+      .poll(async () => (await screenPixels(model)).amber)
+      .toBeGreaterThan(12);
+    await capture("late");
+    await expect(model).toHaveAttribute("data-state", "offline");
+    await expect(model).toHaveAttribute("data-fan", "stopped");
+    const flat = await screenPixels(model);
+    expect(flat.red).toBeGreaterThan(12);
+    expect(flat.green).toBe(0);
+    await capture("offline");
+    await button(page, "Resume heartbeat").click();
+    await expect(model).toHaveAttribute("data-state", "online");
+    await expect(model).toHaveAttribute("data-fan", "running");
+    await expect
+      .poll(async () => (await screenPixels(model)).green)
+      .toBeGreaterThan(12);
+    expect(errors).toEqual([]);
+  } finally {
+    await page.request.post("/api/devices/render-02/heartbeat", {
+      data: { paused: false },
+    });
+  }
+});
+
+test("SR–02 keyboard controls, mobile fit and reduced motion", async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await ready(page);
+  await page.locator(".deviceRow").filter({ hasText: "Render 02" }).click();
+  const model = page.locator("canvas[data-model=Server]");
+  await expect(model).toHaveAttribute("data-fan", "reduced");
+  await page.setViewportSize({ width: 375, height: 812 });
+  const machine = page.locator(".machine");
+  await machine.press("Minus");
+  await expect(model).toHaveAttribute("data-zoom", "0.85");
+  await machine.press("Home");
+  await expect(model).toHaveAttribute("data-zoom", "1.00");
+  const start = await model.screenshot();
+  await machine.press("ArrowLeft");
+  expect((await model.screenshot()).equals(start)).toBe(false);
+  await machine.press("Home");
+  await expect
+    .poll(async () => (await model.screenshot()).equals(start))
+    .toBe(true);
+  const zoom = await page.locator(".modelZoom").boundingBox();
+  const heartbeat = await button(page, "Pause heartbeat").boundingBox();
+  expect(zoom.y + zoom.height).toBeLessThanOrEqual(heartbeat.y);
+  expect(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth <= window.innerWidth,
+    ),
+  ).toBe(true);
+});
+
 test("live fan, light, readings and history follow the same outage and recovery", async ({
   page,
 }, testInfo) => {
@@ -340,10 +458,14 @@ test("reduced motion, keyboard rotation and readable graphics at mobile width", 
   await expect(page.locator("canvas")).toHaveAttribute("data-fan", "reduced");
   await page.locator(".machine").press("ArrowLeft");
   await page.locator(".machine").press("Home");
+  await expect(button(page, "Graphs")).toHaveAttribute("aria-pressed", "true");
+  await button(page, "Values").click();
   await expect(page.locator(".meter")).toHaveCount(3);
   await page.locator(".mobileChoose").click();
   await page.locator(".deviceRow").filter({ hasText: "Atlas 03" }).click();
   await expect(page.locator(studio)).toContainText("Atlas 03");
+  await expect(button(page, "Values")).toHaveAttribute("aria-pressed", "true");
+  await expect(page.locator("canvas")).toHaveAttribute("data-lid", "open");
   await expect(page.locator(".mobileChoose")).toHaveAttribute(
     "aria-expanded",
     "false",
@@ -413,4 +535,77 @@ test("a graph service interruption leaves the live status intact and retries", a
   await page.unroute("**/history?*");
   await expect(page.locator(".graph svg")).toHaveCount(3);
   await expect(page.getByRole("alert")).toHaveCount(0);
+});
+
+test("Graphs opens first, Values survives live updates and selection, reload restores Graphs", async ({
+  page,
+}) => {
+  await ready(page);
+  await expect(page.locator(".switch button").first()).toHaveText("Graphs");
+  await expect(button(page, "Graphs")).toHaveAttribute("aria-pressed", "true");
+  await expect(page.locator(".graph svg")).toHaveCount(3);
+  await button(page, "Values").click();
+  await expect(page.locator(".meter")).toHaveCount(3);
+  await page.waitForTimeout(2300);
+  await expect(button(page, "Values")).toHaveAttribute("aria-pressed", "true");
+  await page.locator(".deviceRow").filter({ hasText: "Render 02" }).click();
+  await expect(page.locator(".meter")).toHaveCount(3);
+  await page.reload();
+  await expect(button(page, "Graphs")).toHaveAttribute("aria-pressed", "true");
+  await expect(page.locator(".graph svg")).toHaveCount(3);
+});
+
+test("LT–03 folds and wakes on recovery, MC–04 starts its turbine and stops again", async ({
+  page,
+}, testInfo) => {
+  await ready(page);
+  const model = page.locator(".machine canvas");
+  const collect = async (name) =>
+    testInfo.attach(name, {
+      body: await page.locator(".studioView").screenshot(),
+      contentType: "image/png",
+    });
+  await page.locator(".deviceRow").filter({ hasText: "Atlas 03" }).click();
+  await expect(model).toHaveAttribute("data-model", "Laptop");
+  await expect(model).toHaveAttribute("data-lid", "opening");
+  await expect(model).toHaveAttribute("data-lid", "open");
+  await expect(page.locator(".modelTag")).toHaveText("LT–03");
+  await collect("LT-03-open");
+  try {
+    await button(page, "Pause heartbeat").click();
+    await expect(model).toHaveAttribute("data-state", "late");
+    await expect(model).toHaveAttribute("data-state", "offline");
+    await expect(model).toHaveAttribute("data-fan", "stopped");
+    await expect(model).toHaveAttribute("data-lid", "sleep");
+    const asleep = await model.screenshot();
+    await collect("LT-03-asleep");
+    await button(page, "Resume heartbeat").click();
+    await expect(model).toHaveAttribute("data-state", "online");
+    await expect(model).toHaveAttribute("data-lid", "open");
+    await expect
+      .poll(async () => (await model.screenshot()).equals(asleep))
+      .toBe(false);
+  } finally {
+    await page.request.post("/api/devices/atlas-03/heartbeat", {
+      data: { paused: false },
+    });
+  }
+  await page.locator(".deviceRow").filter({ hasText: "Edge 04" }).click();
+  await expect(model).toHaveAttribute("data-model", "Mini PC");
+  await expect(page.locator(".modelTag")).toHaveText("MC–04");
+  await expect(model).toHaveAttribute("data-state", "offline");
+  try {
+    await button(page, "Resume heartbeat").click();
+    await expect(model).toHaveAttribute("data-fan", "running");
+    await expect(model).toHaveAttribute("data-state", "online");
+    await collect("MC-04-online");
+    await button(page, "Pause heartbeat").click();
+    await expect(model).toHaveAttribute("data-state", "offline");
+    await expect(model).toHaveAttribute("data-fan", "stopped");
+    await collect("MC-04-offline");
+  } finally {
+    await page.request.post("/api/devices/edge-04/heartbeat", {
+      data: { paused: true },
+    });
+  }
 });

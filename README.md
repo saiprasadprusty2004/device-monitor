@@ -36,12 +36,21 @@ Open [Device Monitor](http://127.0.0.1:3000) and log in. [Prometheus](http://127
 After a successful login, the heartbeat panel zooms and fades into the dashboard in the selected theme. The app gives the 3D renderer up to 900 ms to draw its first frame before the transition. A session refresh, failed login or device with reduced motion enabled skips the zoom. Log out and sign back in to replay it.
 
 1. Start with **Studio 01**. The dashboard initially lists six devices. **Edge 04** starts offline to demonstrate its recovery. Search by name or type, or press `/` to focus search. On narrow screens use the device selector.
-2. Drag the model or focus it and press the arrow keys. Double-click or press Home to reset. Watch the light, fan and miniature display. Reduced motion and a static fallback keep the readings usable without animation or WebGL.
-3. Select **Graphs** and choose **1 min** for the fastest demo. The other available windows are 5, 15 and 60 minutes. History starts when Prometheus first collects readings. The dashboard never fills earlier periods with invented samples.
+2. Drag to rotate or focus the model and press the arrow keys. Pinch, use the zoom buttons or press + and − to zoom. Double-click, press Home or select **Reset view** to return to the starting angle and size. Reduced motion and a static fallback keep the readings usable without animation or WebGL.
+3. **Graphs** opens with 15 minutes of history. Choose **1 min** to see changes sooner, or choose 5 minutes or 1 hour. **Values** swaps the plots for meters. The view stays selected across device changes until you reload the page. Both views show absolute readings when available.
 4. Use **Pause heartbeat** on a running device. One missed signal shows **Signal late** with the last known values. After six seconds from the last signal, the device goes **Offline**, readings become unavailable and the fan winds down. The activity list records the outage.
 5. Select **Resume heartbeat**. The next fresh signal restores the device immediately. Check the recovery event and the gap in the graph. The other devices keep reporting.
 6. Open **Add device → Simulator**, set a unique name and hardware capacities, then select **Create device**. Use **Add device → Prometheus → Demo devices** for Relay 07, Orbit 08 or Render 09. These simulated devices use the same heartbeat mechanism.
 7. Use the sun or moon button for light and dark modes. The browser remembers this preference. The selected device persists for the tab session. A page reload does not restart a paused device. Its pause state and outage events also survive a backend restart.
+
+| Device | What to look for |
+| --- | --- |
+| Studio 01 · WS–01 | Rotate upward to see the curve of the Sagenex ultrawide display, then turn the tower to see the fans and GPU light through the glass. |
+| Render 02 · SR–02 | Pause the heartbeat. The green trace weakens to amber and then flatlines in red. Five drive lights restart in sequence on recovery. |
+| Atlas 03 · LT–03 | Select the laptop to watch the lid open and the Sagenex screen light up. The lid lowers on an outage and reopens on recovery. Switch away and back to replay the opening. |
+| Edge 04 · MC–04 | Select **Resume heartbeat** to start the turbine. CPU activity changes the dial position, rotor speed and animated display. |
+
+The models illustrate device status and usage. Fan speeds, the drive lamps, the waveforms and the dial are visual effects. The resource cards show the readings from the simulator or the selected Prometheus target.
 8. Choose the trash button and confirm **Remove device**. A local simulator stops reporting and stays archived, including after restart. Removing an import only removes it from the dashboard. Its original source keeps operating and can be imported again.
 
 ## Import real data

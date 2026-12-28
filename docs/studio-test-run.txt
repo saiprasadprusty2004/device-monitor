@@ -1,0 +1,45 @@
+Device Monitor  /  Three.js hardware and graph view
+29 December 2026  /  local Docker verification
+Selected test output. Repeated runs are counted once.
+
+npm run test:all
+ ✓ tests/api.test.js (34 tests) 623ms
+ Test Files  1 passed (1)
+      Tests  34 passed (34)
+   Duration  1.80s (transform 95ms, setup 0ms, collect 552ms, tests 623ms, environment 0ms, prepare 262ms)
+ ✓ tests/integration.test.js (9 tests) 57723ms
+ Test Files  1 passed (1)
+      Tests  9 passed (9)
+   Duration  60.06s (transform 55ms, setup 0ms, collect 1.62s, tests 57.72s, environment 0ms, prepare 214ms)
+  19 passed (1.6m)
+│                requests │                19 │                0 │
+│              assertions │                33 │                0 │
+│ total run duration: 11.4s                                      │
+
+npm run test:acceptance  /  final branded screens and lid motion
+#14 11.73 ✓ built in 5.75s
+Running 19 tests using 1 worker
+  ok  1 tests\dashboard.spec.js:9:1 › login only, incorrect credentials, refresh, logout and session invalidation across tabs (6.2s)
+  ok  2 tests\dashboard.spec.js:40:3 › login zooms once after the model is ready and keeps the selected theme (6.8s)
+  ok  3 tests\dashboard.spec.js:40:3 › mobile login skips the zoom with reduced motion (2.0s)
+  ok  4 tests\dashboard.spec.js:120:1 › persists the theme and renders distinct models after resizing with reduced motion (4.6s)
+  ok  5 tests\dashboard.spec.js:156:1 › connects a server from a pasted link, lists its targets, and disconnects on mobile (3.9s)
+  ok  6 tests\dashboard.spec.js:183:1 › directly imports live CPU and RAM, then cancels and confirms removal (5.4s)
+  ok  7 tests\dashboard.spec.js:222:1 › filter inventory, inspect capacities and switch devices (2.6s)
+  ok  8 tests\dashboard.spec.js:240:1 › creates a simulator with configured hardware and reloads its stored record (2.2s)
+  ok  9 tests\dashboard.spec.js:259:1 › imports a demo Prometheus series and opens history without changing selection (2.9s)
+  ok 10 tests\dashboard.spec.js:317:1 › SR–02 display, fans and zoom follow the simulated server in both themes (9.9s)
+  ok 11 tests\dashboard.spec.js:373:1 › SR–02 keyboard controls, mobile fit and reduced motion (1.6s)
+  ok 12 tests\dashboard.spec.js:404:1 › live fan, light, readings and history follow the same outage and recovery (9.2s)
+  ok 13 tests\dashboard.spec.js:452:1 › reduced motion, keyboard rotation and readable graphics at mobile width (1.8s)
+  ok 14 tests\dashboard.spec.js:483:1 › keeps controls usable when WebGL is unavailable (1.2s)
+  ok 15 tests\dashboard.spec.js:495:1 › recovers the live snapshot after a browser connection loss (1.3s)
+  ok 16 tests\dashboard.spec.js:510:1 › duplicate names leave the form editable and do not create a second row (1.8s)
+  ok 17 tests\dashboard.spec.js:525:1 › a graph service interruption leaves the live status intact and retries (5.5s)
+  ok 18 tests\dashboard.spec.js:540:1 › Graphs opens first, Values survives live updates and selection, reload restores Graphs (4.1s)
+  ok 19 tests\dashboard.spec.js:558:1 › LT–03 folds and wakes on recovery, MC–04 starts its turbine and stops again (19.9s)
+  19 passed (1.6m)
+│                requests │                19 │                 0 │
+│              assertions │                33 │                 0 │
+│ total run duration: 11.5s                                       │
+│ average response time: 38ms [min: 3ms, max: 530ms, s.d.: 116ms] │

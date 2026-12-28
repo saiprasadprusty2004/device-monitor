@@ -1,5 +1,26 @@
 # Testing Device Monitor
 
+## Local 3D dashboard verification on 29 December 2026
+
+All 62 automated tests and 33 Postman assertions passed. The full `npm run test:all` run covered the four models and graph selection. After the final keyboard, Sagenex artwork and laptop hinge changes, `npm run test:acceptance` rebuilt the frontend and reran all browser and Postman checks. Both commands exited with code 0. [Read the test summaries and individual browser results](docs/studio-test-run.txt).
+
+| Check | Passed | Failed | Duration |
+| --- | ---: | ---: | ---: |
+| API · Vitest and Supertest | 34 | 0 | 1.80 s |
+| Integration · Docker and Testcontainers | 9 | 0 | 60.06 s |
+| Browser · Playwright in Chrome | 19 | 0 | 1.6 min |
+| Postman · Newman, 19 requests | 33 assertions | 0 | 11.5 s |
+
+The API and integration times come from the full run. The browser and Postman times come from the final acceptance run. Container build times are excluded. The tests used isolated containers and temporary accounts.
+
+- **Graphs** opened by default. Values remained selected after live updates and device changes. Reloading restored Graphs.
+- **Server** tests sampled the rendered green, amber and red display pixels through an outage and recovery. They also checked the fans, zoom, keyboard reset, reduced motion and mobile controls.
+- **Laptop** tests followed the opening hinge, sleep state and reopening after a fresh heartbeat. The reduced-motion check verified the open position without requiring movement.
+- **Mini PC** tests started and stopped the simulated turbine through heartbeat recovery and loss.
+- **Workstation** tests compared live frames, checked the fan stopped during an outage and verified recovery. A separate visual review covered the curved screen, white and orange keyboard, Sagenex branding on both displays and light and dark themes.
+
+The local layout check found no horizontal overflow or overlap between the zoom controls and heartbeat controls at 320, 375, 621, 768, 896, 1024, 1121, 1366 and 1600 pixels. TypeScript, Vite and Prettier checks passed. No remote deployments or changes to the Oracle VM were part of these checks.
+
 ## Login transition update
 
 The [login update](https://github.com/saiprasadprusty2004/device-monitor/commit/dcec7b6465b9534231ec34c4cc15d166a701a7ef) passed 34 API tests, 9 integration tests, 15 browser tests and all 33 assertions in 19 Postman requests. The run finished with no failures. See the [latest verification log](docs/login-test-run.txt).

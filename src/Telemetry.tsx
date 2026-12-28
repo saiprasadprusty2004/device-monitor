@@ -125,7 +125,7 @@ export function Telemetry({
   device: Device;
   connected: boolean;
 }) {
-  const [graph, toggle] = useState(false);
+  const [graph, toggle] = useState(true);
   const [windowSize, setWindowSize] = useState(15);
   const history = useResource<History>(
     graph ? "devices/" + d.id + "/history?minutes=" + windowSize : "",
@@ -169,13 +169,13 @@ export function Telemetry({
             </select>
           )}
           <div className="switch">
-            <button aria-pressed={!graph} onClick={() => toggle(false)}>
-              <LayoutGrid />
-              Values
-            </button>
             <button aria-pressed={graph} onClick={() => toggle(true)}>
               <ChartNoAxesCombined />
               Graphs
+            </button>
+            <button aria-pressed={!graph} onClick={() => toggle(false)}>
+              <LayoutGrid />
+              Values
             </button>
           </div>
         </div>
