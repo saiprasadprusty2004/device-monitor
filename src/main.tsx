@@ -65,7 +65,7 @@ function ago(ms: number) {
           ? Math.floor(sec / 3600) + "h ago"
           : Math.floor(sec / 86400) + "d ago";
 }
-function App() {
+function App({ onReady }: { onReady?: () => void }) {
   const { live, devices, now } = useLive();
   const [selected, select] = useState(() => {
     try {
@@ -86,6 +86,9 @@ function App() {
   const list = useRef<HTMLDivElement>(null);
   const d = devices.find((device) => device.id === selected) ?? devices[0];
   const connected = live === "live";
+  useEffect(() => {
+    if (connected && !d) onReady?.();
+  }, [connected, !!d, onReady]);
   const online = devices.filter((item) => item.status === "online").length;
   const counts = {
     All: devices.length,
@@ -350,7 +353,7 @@ function App() {
               <Suspense
                 fallback={<div className="loading">Loading model…</div>}
               >
-                <Machine device={d} connected={connected} />
+                <Machine device={d} connected={connected} onReady={onReady} />
               </Suspense>
               {info && (
                 <div className="popover">
@@ -495,7 +498,5 @@ function App() {
   );
 }
 createRoot(document.getElementById("root")!).render(
-  <Access>
-    <App />
-  </Access>,
+  <Access>{(ready) => <App onReady={ready} />}</Access>,
 );

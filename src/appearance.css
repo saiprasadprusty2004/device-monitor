@@ -212,7 +212,7 @@ dialog {
   --rim: #474b49;
   --sub: #b5b9b5;
   color: var(--ink);
-  background: #161817;
+  --page: #161817;
 }
 [data-theme="dark"] header {
   background: #1d1f1e;

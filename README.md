@@ -33,7 +33,7 @@ Open [Device Monitor](http://127.0.0.1:3000) and log in. [Prometheus](http://127
 
 ## Try the demo
 
-On a successful login, the heartbeat trace moves to the center and opens into the live dashboard. A session refresh, failed login or device with reduced motion enabled skips the zoom. Log out and sign back in to replay it.
+After a successful login, the heartbeat panel zooms and fades into the dashboard in the selected theme. The app gives the 3D renderer up to 900 ms to draw its first frame before the transition. A session refresh, failed login or device with reduced motion enabled skips the zoom. Log out and sign back in to replay it.
 
 1. Start with **Studio 01**. The dashboard initially lists six devices. **Edge 04** starts offline to demonstrate its recovery. Search by name or type, or press `/` to focus search. On narrow screens use the device selector.
 2. Drag the model or focus it and press the arrow keys. Double-click or press Home to reset. Watch the light, fan and miniature display. Reduced motion and a static fallback keep the readings usable without animation or WebGL.

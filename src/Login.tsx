@@ -1,4 +1,10 @@
-import { useEffect, useState, type FormEvent, type ReactNode } from "react";
+import {
+  useCallback,
+  useEffect,
+  useState,
+  type FormEvent,
+  type ReactNode,
+} from "react";
 import { ArrowRight, Eye, EyeOff, LockKeyhole, Check } from "lucide-react";
 import { api } from "./api";
 import { ThemeSwitch } from "./DeviceControls";
@@ -25,7 +31,7 @@ function Instrument() {
             height="10"
             patternUnits="userSpaceOnUse"
           >
-            <circle cx="5" cy="5" r="1.5" fill="#565855" />
+            <circle cx="5" cy="5" r="1.5" fill="var(--matrix-dot)" />
           </pattern>
         </defs>
         <rect width="360" height="360" fill="url(#matrix)" />
@@ -35,7 +41,7 @@ function Instrument() {
             cx="180"
             cy="180"
             r={r}
-            stroke="#c9ccc4"
+            stroke="currentColor"
             strokeDasharray="2 5"
             opacity={0.26 + 0.07 * i}
           />
@@ -64,20 +70,42 @@ function Instrument() {
   );
 }
 
-export function Access({ children }: { children: ReactNode }) {
-  const [state, setState] = useState<"loading" | "login" | "opening" | "open">(
-    "loading",
-  );
+export function Access({
+  children,
+}: {
+  children: (ready?: () => void) => ReactNode;
+}) {
+  const [state, setState] = useState<
+    "loading" | "login" | "preparing" | "opening" | "open"
+  >("loading");
   const opening = state === "opening";
+  const preparing = state === "preparing";
+  const transitioning = preparing || opening;
   const [busy, wait] = useState(false);
   const [show, reveal] = useState(false);
   const [error, report] = useState("");
+  const ready = useCallback(() => {
+    setState((current) => (current === "preparing" ? "opening" : current));
+  }, []);
   useEffect(() => {
-    if (!opening) return;
-    // A background tab or a change in motion preferences can cancel animationend.
-    const fallback = window.setTimeout(() => setState("open"), 1150);
-    return () => clearTimeout(fallback);
-  }, [opening]);
+    if (!transitioning) return;
+    // Don't block entry if telemetry is slow or the animation is cancelled.
+    const motion = window.matchMedia("(prefers-reduced-motion: reduce)");
+    const finish = () => setState("open");
+    if (motion.matches) {
+      finish();
+      return;
+    }
+    motion.addEventListener("change", finish);
+    const fallback = window.setTimeout(
+      preparing ? ready : finish,
+      preparing ? 900 : 1000,
+    );
+    return () => {
+      clearTimeout(fallback);
+      motion.removeEventListener("change", finish);
+    };
+  }, [preparing, transitioning, ready]);
   useEffect(() => {
     const lock = () => {
       setState("login");
@@ -97,9 +125,8 @@ export function Access({ children }: { children: ReactNode }) {
   }, []);
   async function login(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (busy || opening) return;
-    const form = event.currentTarget;
-    const data = new FormData(form);
+    if (busy || transitioning) return;
+    const data = new FormData(event.currentTarget);
     void import("./Machine").catch(() => {});
     wait(true);
     report("");
@@ -109,26 +136,11 @@ export function Access({ children }: { children: ReactNode }) {
         password: data.get("password"),
       });
       reveal(false);
-      const card = form.closest<HTMLElement>(".loginCard");
-      const screen = card?.querySelector(".instrument svg");
-      if (
-        !card ||
-        !screen ||
+      setState(
         window.matchMedia("(prefers-reduced-motion: reduce)").matches
-      ) {
-        setState("open");
-        return;
-      }
-      // Use the actual trace centre, including the cropped mobile instrument.
-      const rect = screen.getBoundingClientRect();
-      const bounds = card.getBoundingClientRect();
-      const x = rect.left + rect.width / 2;
-      const y = rect.top + rect.height / 2;
-      card.style.transformOrigin =
-        x - bounds.left + "px " + (y - bounds.top) + "px";
-      card.style.setProperty("--pan-x", window.innerWidth / 2 - x + "px");
-      card.style.setProperty("--pan-y", window.innerHeight / 2 - y + "px");
-      setState("opening");
+          ? "open"
+          : "preparing",
+      );
     } catch (e) {
       report((e as Error).message);
     } finally {
@@ -140,7 +152,7 @@ export function Access({ children }: { children: ReactNode }) {
       {state !== "open" && (
         <div
           className={opening ? "loginShell zooming" : "loginShell"}
-          inert={opening}
+          inert={transitioning}
         >
           <header>
             <div className="frame line">
@@ -159,7 +171,11 @@ export function Access({ children }: { children: ReactNode }) {
                 <Instrument />
                 <form onSubmit={login}>
                   <div className="lockMark">
-                    {opening ? <Check size={19} /> : <LockKeyhole size={19} />}
+                    {transitioning ? (
+                      <Check size={19} />
+                    ) : (
+                      <LockKeyhole size={19} />
+                    )}
                   </div>
                   <h2>Log in</h2>
                   <label>
@@ -192,12 +208,20 @@ export function Access({ children }: { children: ReactNode }) {
                   </div>
                   {error && <p role="alert">{error}</p>}
                   <button
-                    disabled={busy || opening}
+                    disabled={busy || transitioning}
                     className="primary"
                     type="submit"
                   >
-                    {opening ? "Connected" : busy ? "Logging in…" : "Log in"}
-                    {opening ? <Check size={18} /> : <ArrowRight size={18} />}
+                    {transitioning
+                      ? "Connected"
+                      : busy
+                        ? "Logging in…"
+                        : "Log in"}
+                    {transitioning ? (
+                      <Check size={18} />
+                    ) : (
+                      <ArrowRight size={18} />
+                    )}
                   </button>
                 </form>
               </section>
@@ -205,10 +229,10 @@ export function Access({ children }: { children: ReactNode }) {
           </main>
         </div>
       )}
-      {(opening || state === "open") && (
+      {(transitioning || state === "open") && (
         <div
           className={opening ? "dashboardPage openingView" : "dashboardPage"}
-          inert={opening}
+          inert={transitioning}
           onAnimationEnd={(e) => {
             if (
               opening &&
@@ -218,7 +242,7 @@ export function Access({ children }: { children: ReactNode }) {
               setState("open");
           }}
         >
-          {children}
+          {children(transitioning ? ready : undefined)}
         </div>
       )}
     </>

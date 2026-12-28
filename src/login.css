@@ -1,4 +1,9 @@
 .loginShell {
+  position: fixed;
+  inset: 0;
+  z-index: 30;
+  overflow: auto;
+  background-color: var(--page);
   display: flex;
   flex-direction: column;
   min-height: 100dvh;
@@ -28,16 +33,23 @@ main.loginArea {
   overflow: hidden;
 }
 .instrument {
+  --matrix-dot: #bfc3b9;
   display: flex;
   flex-direction: column;
   justify-content: space-between;
   overflow: hidden;
-  background: linear-gradient(150deg, #323431, #1b1d1b);
+  background: linear-gradient(150deg, #f0f1ec, #e2e4dd);
   border-radius: 14px;
-  box-shadow: inset 0 0 0 2px #1415138c;
-  color: #dddeda;
+  box-shadow: inset 0 0 0 1px #d6d8d0;
+  color: #555b51;
   font: 12px var(--mono);
   letter-spacing: 0.08em;
+}
+[data-theme="dark"] .instrument {
+  --matrix-dot: #565855;
+  background: linear-gradient(150deg, #323431, #1b1d1b);
+  box-shadow: inset 0 0 0 2px #1415138c;
+  color: #dddeda;
 }
 .instrument > div {
   display: flex;
@@ -53,7 +65,7 @@ main.loginArea {
   width: 8px;
   height: 8px;
   border-radius: 50%;
-  background: #52544f;
+  background: var(--matrix-dot);
   box-shadow: inset 0 1px 2px #12131288;
 }
 .instrument i:first-of-type {
@@ -221,120 +233,84 @@ main.loginArea {
     width: 18px;
   }
 }
-/* The waveform travels to the centre of the viewport before the live view opens. */
+/* Both screens use the page colour. Only opacity and transform move during login. */
+.loginShell[inert] {
+  overflow: hidden;
+  pointer-events: none;
+  will-change: opacity;
+}
+.loginShell[inert] .loginCard {
+  will-change: transform, opacity;
+}
+.loginShell[inert] .lockMark {
+  color: var(--green);
+}
+.loginShell[inert] .primary {
+  opacity: 1;
+}
+.loginShell[inert] .instrument i {
+  background: var(--green);
+}
+.loginShell[inert] .instrument .trace {
+  animation-play-state: paused;
+}
+.dashboardPage[inert] {
+  transform: scale(0.92);
+  transform-origin: 50% 42%;
+  will-change: transform;
+}
 @media (prefers-reduced-motion: no-preference) {
   .loginShell.zooming {
-    overflow: clip;
-    pointer-events: none;
-  }
-  .zooming .loginArea::before {
-    content: "";
-    position: fixed;
-    inset: 0;
-    background:
-      radial-gradient(#858e8245 1px, transparent 1.2px) center/18px 18px,
-      #222522;
-    animation: dimLogin 240ms ease-in 60ms both;
+    animation: dissolveLogin 325ms ease-in-out 130ms both;
   }
   .zooming .loginCard {
-    animation:
-      approachMonitor 910ms both,
-      fadePanel 200ms ease-out 145ms both;
-    will-change: transform;
+    transform-origin: 28% 50%;
+    animation: approachMonitor 375ms cubic-bezier(0.42, 0, 0.67, 0.8) both;
   }
-  .zooming .instrument svg {
-    overflow: visible;
-  }
-  .zooming .instrument i {
-    animation: linked 140ms both;
-  }
-  .zooming .instrument i:last-child {
-    animation-delay: 85ms;
-  }
-  .zooming .instrument .trace {
-    animation: scan 365ms ease-out forwards;
-    stroke-dasharray: 19 81;
-  }
-  .zooming .instrument svg > circle {
-    transform-origin: center;
-    animation: signalPulse 580ms cubic-bezier(0.22, 0.72, 0.22, 1) both;
-  }
-  .zooming .loginCard form {
-    animation: fadeControls 195ms ease-in 55ms both;
-  }
-  .zooming .lockMark {
-    color: var(--green);
-  }
-  .zooming .loginCard .primary {
-    opacity: 1;
+  .zooming .loginCard form,
+  .zooming header {
+    animation: fadeControls 180ms ease-in both;
   }
   .openingView {
-    position: fixed;
-    inset: 0;
-    z-index: 30;
-    background: #f3f3f0;
-    overflow: hidden;
-    animation: openMonitor 585ms cubic-bezier(0.2, 0.77, 0.28, 1) 355ms both;
-  }
-  [data-theme="dark"] .openingView {
-    background: #161817;
+    animation: openMonitor 510ms cubic-bezier(0.2, 0.72, 0.25, 1) 145ms both;
   }
 }
-@keyframes dimLogin {
-  from {
-    opacity: 0;
-  }
-  to {
-    opacity: 1;
-  }
-}
-@keyframes fadePanel {
-  to {
-    background-color: transparent;
-    border-color: transparent;
-    box-shadow: none;
+@media (max-width: 720px) {
+  .zooming .loginCard {
+    transform-origin: 62% 17%;
   }
 }
 @keyframes approachMonitor {
-  0%,
-  9% {
-    transform: translate(0, 0) scale(1);
-    animation-timing-function: cubic-bezier(0.45, 0, 0.25, 1);
+  from {
+    transform: scale(1);
+    opacity: 1;
   }
-  49% {
-    transform: translate(var(--pan-x), var(--pan-y)) scale(1.65);
-    animation-timing-function: ease-out;
+  35% {
+    opacity: 1;
   }
-  100% {
-    transform: translate(var(--pan-x), var(--pan-y)) scale(2.65);
-  }
-}
-@keyframes linked {
   to {
-    background: #67e498;
-    box-shadow: 0 0 9px #68ea92aa;
-  }
-}
-@keyframes signalPulse {
-  to {
-    transform: scale(1.5);
-    opacity: 0.9;
-    stroke: #ff7528;
+    transform: scale(1.32);
+    opacity: 0;
   }
 }
 @keyframes fadeControls {
   to {
     opacity: 0;
-    transform: translateX(16px);
+  }
+}
+@keyframes dissolveLogin {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
   }
 }
 @keyframes openMonitor {
   from {
-    clip-path: circle(0% at 50% 50%);
-    transform: scale(0.86);
+    transform: scale(0.92);
   }
   to {
-    clip-path: circle(72% at 50% 50%);
     transform: scale(1);
   }
 }

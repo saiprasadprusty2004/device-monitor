@@ -7,19 +7,25 @@ import { Monitor, Server, Laptop, HardDrive } from "lucide-react";
 export default function Machine({
   device: d,
   connected,
+  onReady,
 }: {
   device: Device;
   connected: boolean;
+  onReady?: () => void;
 }) {
   const [failed, fail] = useState(false);
   const host = useRef<HTMLDivElement>(null);
-  const data = useRef({ d, connected });
-  data.current = { d, connected };
+  const data = useRef({ d, connected, onReady });
+  data.current = { d, connected, onReady };
   const rotation = useRef({ ...angles[d.type] });
   const Icon = { Workstation: Monitor, Laptop, "Mini PC": HardDrive, Server }[
     d.type
   ];
   useEffect(() => {
+    if (failed) {
+      data.current.onReady?.();
+      return;
+    }
     if (!host.current) return;
     const el = host.current;
     let renderer: T.WebGLRenderer;
@@ -63,6 +69,8 @@ export default function Machine({
       dim = 0,
       load = 0;
     let previousState = "";
+    let steadyFrames = 0;
+    let notified = false;
     function resize() {
       const { clientWidth: w, clientHeight: h } = el;
       if (!w || !h) return;
@@ -87,7 +95,20 @@ export default function Machine({
     function render(now: number) {
       frame = requestAnimationFrame(render);
       if (!visible || document.hidden || now - prev < 15) return;
-      const { d, connected } = data.current;
+      const { d, connected, onReady } = data.current;
+      // During login the compositor scales the first complete scene. Avoid
+      // competing WebGL draws until the zoom ends, except after a resize.
+      if (onReady && previousState) {
+        // Shader compilation can stall the first couple of frames. Wait for
+        // two normal frames. Access has a deadline for slower devices.
+        steadyFrames = now - prev <= 35 ? steadyFrames + 1 : 0;
+        prev = now;
+        if (!notified && steadyFrames >= 2) {
+          notified = true;
+          onReady();
+        }
+        return;
+      }
       const dt = Math.min((now - prev) / 1000, 0.05);
       prev = now;
       elapsed += dt;
@@ -106,7 +127,7 @@ export default function Machine({
       }
       const state = connected ? d.status : "unknown";
       const active = state === "online" || state === "late";
-      const still = motion.matches;
+      const still = motion.matches || !!onReady;
       const level = (d.metrics?.cpu ?? 0) / 100;
       if (last !== d.lastSeen) {
         last = d.lastSeen;

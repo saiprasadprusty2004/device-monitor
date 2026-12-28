@@ -40,39 +40,74 @@ for (const reduced of [false, true]) {
   test(
     reduced
       ? "mobile login skips the zoom with reduced motion"
-      : "login zooms through the instrument once and restores the live view",
+      : "login zooms once after the model is ready and keeps the selected theme",
     async ({ page }) => {
-      await page.emulateMedia({
-        reducedMotion: reduced ? "reduce" : "no-preference",
-      });
-      if (reduced) await page.setViewportSize({ width: 375, height: 820 });
       await page.addInitScript(() => {
         window.loginMotion = [];
         document.addEventListener("animationstart", (e) => {
-          if (["approachMonitor", "openMonitor"].includes(e.animationName))
-            window.loginMotion.push(e.animationName);
+          if (!["approachMonitor", "openMonitor"].includes(e.animationName))
+            return;
+          const shell = document.querySelector(".loginShell");
+          const card = document.querySelector(".instrument");
+          window.loginMotion.push({
+            name: e.animationName,
+            page: getComputedStyle(document.documentElement).backgroundColor,
+            background: getComputedStyle(shell).backgroundColor,
+            overlay: getComputedStyle(
+              document.querySelector(".loginArea"),
+              "::before",
+            ).content,
+            instrument: getComputedStyle(card).backgroundImage,
+            ready: !!document.querySelector("canvas[data-model]"),
+            mask: getComputedStyle(document.querySelector(".dashboardPage"))
+              .clipPath,
+          });
         });
       });
-      await page.goto("/");
-      await page.getByLabel("Username").fill(credentials.username);
-      await page
-        .getByLabel("Password", { exact: true })
-        .fill(credentials.password);
-      await button(page, "Log in").click();
-      await expect(page.locator(".dashboardPage:not([inert])")).toBeVisible();
-      await expect(page.locator(studio)).toContainText("Online");
-      await expect(page.locator(".loginShell")).toHaveCount(0);
-      expect(await page.evaluate(() => window.loginMotion)).toEqual(
-        reduced ? [] : ["approachMonitor", "openMonitor"],
-      );
-      await page.reload();
-      await expect(page.locator(studio)).toContainText("Online");
-      expect(await page.evaluate(() => window.loginMotion)).toEqual([]);
-      expect(
-        await page.evaluate(
-          () => document.documentElement.scrollWidth <= window.innerWidth,
-        ),
-      ).toBe(true);
+      for (const theme of reduced ? ["light"] : ["light", "dark"]) {
+        await page.emulateMedia({
+          colorScheme: "dark",
+          reducedMotion: reduced ? "reduce" : "no-preference",
+        });
+        if (reduced || theme === "dark")
+          await page.setViewportSize({ width: 375, height: 820 });
+        await page.goto("/");
+        await button(page, "Switch to " + theme + " mode").click();
+        await page.getByLabel("Username").fill(credentials.username);
+        await page
+          .getByLabel("Password", { exact: true })
+          .fill(credentials.password);
+        await button(page, "Log in").click();
+        await expect(page.locator(".dashboardPage:not([inert])")).toBeVisible();
+        await expect(page.locator(studio)).toContainText("Online");
+        await expect(page.locator(".loginShell")).toHaveCount(0);
+        const motion = await page.evaluate(() => window.loginMotion);
+        expect(motion.map((frame) => frame.name)).toEqual(
+          reduced ? [] : ["approachMonitor", "openMonitor"],
+        );
+        for (const frame of motion) {
+          expect(frame.ready).toBe(true);
+          expect(frame.page).toBe(
+            theme === "light" ? "rgb(243, 243, 240)" : "rgb(22, 24, 23)",
+          );
+          expect(frame.background).toBe(frame.page);
+          expect(frame.instrument).toContain(
+            theme === "light" ? "rgb(240, 241, 236)" : "rgb(50, 52, 49)",
+          );
+          expect(frame.overlay).toBe("none");
+          expect(frame.mask).toBe("none");
+        }
+        await page.reload();
+        await expect(page.locator(studio)).toContainText("Online");
+        expect(await page.evaluate(() => window.loginMotion)).toEqual([]);
+        expect(
+          await page.evaluate(
+            () => document.documentElement.scrollWidth <= window.innerWidth,
+          ),
+        ).toBe(true);
+        await button(page, "Log out").click();
+        await expect(button(page, "Log in")).toBeVisible();
+      }
     },
   );
 }

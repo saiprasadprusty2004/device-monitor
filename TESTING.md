@@ -69,7 +69,7 @@ Security cases check unauthenticated requests, forged cross-site writes, rejecte
 
 ### Browser
 
-Chrome verifies that only a successful sign-in starts the waveform zoom and the dashboard reveal, that the dashboard becomes interactive and that a refresh skips both effects. The mobile test enables reduced motion and verifies that no login animation runs. A separate check pastes a Prometheus link, handles a rejected address, finds live targets and disconnects the server at mobile width.
+Chrome switches to light mode on desktop and dark mode on mobile. At both animation starts it checks that the first model frame has rendered, the background matches the selected theme, the instrument uses the right palette and there is no overlay or circular mask. The dashboard becomes interactive after the zoom. A refresh skips both effects. A separate mobile test verifies that reduced motion disables the login animation. The Prometheus check pastes a link, handles a rejected address, finds live targets and disconnects the server at mobile width.
 
 Playwright exercises inventory filtering and search, the details panel, simulator creation, persistence across reload, Prometheus import, graph window selection, heartbeat loss and recovery. It compares two captured model frames during activity and checks the stopped fan state, offline label, unavailable readings and activity events. It also covers reduced motion, keyboard rotation, mobile selection, WebGL fallback, browser disconnection, duplicate submissions and recovery after a graph service interruption.
 

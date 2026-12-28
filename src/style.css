@@ -8,7 +8,8 @@
 :root {
   font-family: Inter, Arial, sans-serif;
   color: #1e201f;
-  background: #f3f3f0;
+  --page: #f3f3f0;
+  background: var(--page);
   font-size: 14px;
   --muted: #686966;
   --line: #dadbd6;
