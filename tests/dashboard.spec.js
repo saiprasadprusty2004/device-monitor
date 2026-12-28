@@ -81,6 +81,8 @@ for (const reduced of [false, true]) {
         await expect(page.locator(".dashboardPage:not([inert])")).toBeVisible();
         await expect(page.locator(studio)).toContainText("Online");
         await expect(page.locator(".loginShell")).toHaveCount(0);
+        await expect(page.locator(".machine canvas")).toHaveCSS("opacity", "1");
+        await expect(page.locator(".studioView .loading")).toBeHidden();
         const motion = await page.evaluate(() => window.loginMotion);
         expect(motion.map((frame) => frame.name)).toEqual(
           reduced ? [] : ["approachMonitor", "openMonitor"],
@@ -135,6 +137,9 @@ test("persists the theme and renders distinct models after resizing with reduced
   ].entries()) {
     await page.locator(".deviceRow").nth(i).click();
     await expect(model).toHaveAttribute("data-model", type);
+    await expect(model).toHaveCSS("opacity", "1");
+    await expect(model).toHaveCSS("animation-name", "none");
+    await expect(page.locator(".studioView .loading")).toBeHidden();
     hashes.add(
       createHash("sha256")
         .update(await model.screenshot())
@@ -407,6 +412,7 @@ test("live fan, light, readings and history follow the same outage and recovery"
   await ready(page);
   const model = page.locator(".machine canvas");
   await expect(model).toHaveAttribute("data-fan", "running");
+  await expect(model).toHaveCSS("opacity", "1");
   const hash = async () =>
     createHash("sha256")
       .update(await model.screenshot())
@@ -509,6 +515,7 @@ test("keeps controls usable when WebGL is unavailable", async ({ page }) => {
   });
   await ready(page);
   await expect(page.locator(".fallback")).toBeVisible();
+  await expect(page.locator(".studioView .loading")).toBeHidden();
   await button(page, "Graphs").click();
   await expect(page.locator(".graph")).toHaveCount(3);
 });
@@ -618,6 +625,7 @@ test("LT–03 folds and wakes on recovery, MC–04 starts its turbine and stops 
     await button(page, "Resume heartbeat").click();
     await expect(model).toHaveAttribute("data-fan", "running");
     await expect(model).toHaveAttribute("data-state", "online");
+    await expect(model).toHaveCSS("opacity", "1");
     await collect("MC-04-online");
     await button(page, "Pause heartbeat").click();
     await expect(model).toHaveAttribute("data-state", "offline");
@@ -755,6 +763,90 @@ test("rename unfolds, cancels, handles conflicts and confirms the new label acro
       data: { name: "Studio 01" },
     });
   }
+});
+
+test("the viewer shimmers before revealing the selected model and cancels stale reveals", async ({
+  page,
+}) => {
+  await page.emulateMedia({ colorScheme: "light" });
+  await page.addInitScript(() => {
+    window.reveals = [];
+    document.addEventListener("animationstart", (event) => {
+      if (event.animationName === "revealDevice") {
+        window.reveals.push(event.target.dataset.model);
+      }
+    });
+  });
+  await ready(page);
+  const wave = page.locator(".studioView .loading");
+  const model = page.locator(".machine canvas");
+  const select = (name) =>
+    page.locator(".deviceRow").filter({ hasText: name }).click();
+  const checkReveal = async (type) => {
+    await expect(wave).toBeVisible();
+    expect(
+      await wave.evaluate(
+        (el) => getComputedStyle(el, "::before").animationName,
+      ),
+    ).toBe("deviceWave");
+    await expect(model).toHaveCSS("opacity", "0");
+    await expect(model).toHaveAttribute("data-model", type);
+    // A partial frame distinguishes a fade from a delayed jump to opaque.
+    await page.waitForFunction(() => {
+      const canvas = document.querySelector(".machine canvas");
+      const opacity = Number(getComputedStyle(canvas).opacity);
+      return opacity > 0 && opacity < 1;
+    });
+    await expect(model).toHaveCSS("opacity", "1");
+    await expect(wave).toBeHidden();
+  };
+  await checkReveal("Workstation");
+  await select("Studio 05");
+  await checkReveal("Workstation");
+  await button(page, "Switch to dark mode").click();
+  await select("Render 02");
+  await checkReveal("Server");
+  await page.locator(".deviceRow").evaluateAll((rows) => {
+    rows[2].click();
+    requestAnimationFrame(() => rows[3].click());
+  });
+  await checkReveal("Mini PC");
+  await expect(model).toHaveAttribute("data-state", "offline");
+  expect(await page.evaluate(() => window.reveals)).toEqual([
+    "Workstation",
+    "Workstation",
+    "Server",
+    "Mini PC",
+  ]);
+});
+
+test("the viewer tilts on hover and levels for dragging, controls, exit and reduced motion", async ({
+  page,
+}) => {
+  await ready(page);
+  const stage = page.locator(".studioView");
+  const model = page.locator(".machine canvas");
+  await expect(model).toHaveCSS("opacity", "1");
+  const corner = () =>
+    page.locator(".tiltViewer").hover({ position: { x: 80, y: 140 } });
+  await corner();
+  await expect(stage).toHaveCSS("transform", /^matrix3d/);
+  await page.mouse.down();
+  await page.mouse.move(700, 290, { steps: 6 });
+  await expect(stage).toHaveCSS("transform", "none");
+  await page.mouse.up();
+  await corner();
+  await expect(stage).toHaveCSS("transform", /^matrix3d/);
+  await button(page, "Zoom in").click();
+  await expect(stage).toHaveCSS("transform", "none");
+  await expect(model).toHaveAttribute("data-zoom", "1.15");
+  await corner();
+  await expect(stage).toHaveCSS("transform", /^matrix3d/);
+  await page.mouse.move(0, 0);
+  await expect(stage).toHaveCSS("transform", "none");
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await corner();
+  await expect(stage).toHaveCSS("transform", "none");
 });
 
 test("device hover, search dissolve, shimmer, tilt and number pops work in both views", async ({

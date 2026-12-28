@@ -1,5 +1,20 @@
 # Testing Device Monitor
 
+## Local 3D viewer checks on 29 December 2026
+
+All **72 automated tests** and **33 Postman assertions** passed in `npm run test:all`. This included 37 Vitest and Supertest API tests, 9 Docker integration tests and 26 Playwright tests in Chrome. After moving the wave to a separate animation layer and adjusting the timing for slower devices, I reran `npm run test:acceptance`. All 26 browser tests and 33 assertions across 19 Newman requests passed again. [Read the selected test output](docs/viewer-test-run.txt).
+
+The model now stays hidden during a moving dot pattern. The reveal waits for a rendered frame of the selected device. Changing the selection cancels a pending reveal. Mouse movement tilts the panel, and dragging or using the controls levels it.
+
+| Check | How to reproduce | Expected result |
+| --- | --- | --- |
+| Loading | Sign in, select Studio 05 from Studio 01, then select Render 02. Repeat in dark mode. | The dots move before the canvas fades from transparent to opaque, including when switching between two workstations. |
+| Quick selection | Select Atlas 03 and immediately select Edge 04. | Only the offline Mini PC finishes appearing. Normal telemetry updates leave it in place. |
+| Interaction | Hover near opposite corners, then drag the model, zoom in, and move outside the panel. | Tilt follows the mouse. The panel levels for dragging, controls and pointer exit. Zoom reaches 1.15×. |
+| Accessibility | Enable reduced motion and try the four device types. Disable WebGL in a separate run. | Reduced motion skips the animated reveal and tilt. Without WebGL, the static icon replaces the shimmer and graphs still work. |
+
+In a separate 16-second Chrome recording, I sampled opacity on animation frames as I selected the server, laptop, Mini PC and workstation. The first frame with the canvas hidden occurred 21–33 ms after the click. All four selections showed intermediate opacity values. The models reached full opacity in 1.21–1.32 seconds including geometry creation and rendering. These are local observations with screen capture active. Timing varies with browser and hardware.
+
 ## Local rename and motion checks on 29 December 2026
 
 All **70 automated tests** and **33 Postman assertions** passed in the local `npm run test:all` run. This includes 37 API tests with Vitest and Supertest, 9 Docker integration tests with Testcontainers and 24 Playwright browser tests in Chrome. Newman ran 19 requests. The tests used isolated containers, disposable PostgreSQL data and a Linux exporter. They made no changes to the hosted dashboard or Oracle VM.

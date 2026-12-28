@@ -37,7 +37,7 @@ export function StateText({ text }: { text: string }) {
 }
 
 // Keep the hit area stationary while the surface rotates under the pointer.
-function tilt(e: PointerEvent<HTMLDivElement>) {
+function tilt(e: PointerEvent<HTMLDivElement>, strength = 1) {
   if (
     e.pointerType !== "mouse" ||
     !matchMedia("(hover: hover) and (prefers-reduced-motion: no-preference)")
@@ -48,11 +48,46 @@ function tilt(e: PointerEvent<HTMLDivElement>) {
   const rect = el.getBoundingClientRect();
   const x = (e.clientX - rect.left) / rect.width;
   const y = (e.clientY - rect.top) / rect.height;
-  el.style.setProperty("--pitch", (0.5 - y) * 7 + "deg");
-  el.style.setProperty("--yaw", (x - 0.5) * 9 + "deg");
+  el.style.setProperty("--pitch", (0.5 - y) * 7 * strength + "deg");
+  el.style.setProperty("--yaw", (x - 0.5) * 9 * strength + "deg");
   el.style.setProperty("--light-x", x * 100 + "%");
   el.style.setProperty("--light-y", y * 100 + "%");
   el.classList.add("tracking");
+}
+
+function reset(e: PointerEvent<HTMLDivElement>) {
+  e.currentTarget.classList.remove("tracking");
+}
+
+export function TiltViewer({
+  status,
+  children,
+}: {
+  status: string;
+  children: ReactNode;
+}) {
+  return (
+    <div
+      className="tiltViewer"
+      onPointerMove={(e) => {
+        // Keep the controls steady and leave dragging to the WebGL camera.
+        if (e.buttons || (e.target as Element).closest("button, .popover"))
+          return reset(e);
+        tilt(e, 0.55);
+      }}
+      onPointerDown={reset}
+      onPointerLeave={reset}
+      onPointerCancel={reset}
+      onKeyDown={(e) => e.currentTarget.classList.remove("tracking")}
+    >
+      <section
+        className={"stage studioView " + status}
+        aria-label="Selected device"
+      >
+        {children}
+      </section>
+    </div>
+  );
 }
 
 export function TiltCard({
@@ -62,8 +97,6 @@ export function TiltCard({
   metric: string;
   children: ReactNode;
 }) {
-  const reset = (e: PointerEvent<HTMLDivElement>) =>
-    e.currentTarget.classList.remove("tracking");
   return (
     <div
       className="tiltCard"

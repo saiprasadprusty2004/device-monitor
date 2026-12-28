@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import * as T from "three";
 import type { Device } from "./api";
 import { buildMachine, dispose, angles } from "./model";
@@ -29,6 +29,15 @@ export default function Machine({
   data.current = { d, connected, onReady, obscured };
   const rotation = useRef({ ...angles[d.type] });
   const zoom = useRef(1);
+  const revealAt = useRef(0);
+  const preparing = !!onReady;
+
+  // Hide the reused canvas before paint. Start the visible sweep when the
+  // login transition ends, or when a different device is selected.
+  useLayoutEffect(() => {
+    host.current?.removeAttribute("data-ready");
+    revealAt.current = 0;
+  }, [d.id, preparing]);
 
   const Icon = { Workstation: Monitor, Laptop, "Mini PC": HardDrive, Server }[
     d.type
@@ -61,6 +70,7 @@ export default function Machine({
     let halfWidth = halfHeight;
     const rig = new T.Group();
     rig.rotation.order = "XYZ";
+    rig.rotation.set(rotation.current.pitch, rotation.current.yaw, 0);
     scene.add(rig);
     let model = buildMachine(data.current.d);
     let key = data.current.d.id;
@@ -71,7 +81,6 @@ export default function Machine({
       prev = 0,
       elapsed = 0,
       speed = 0,
-      entered = 0,
       beat = 0,
       last = 0,
       dim = 0,
@@ -101,6 +110,23 @@ export default function Machine({
       if (!visible || document.hidden || now - prev < 15) return;
       const { d, connected, onReady, obscured } = data.current;
       const state = connected ? d.status : "unknown";
+      if (!onReady && !el.hasAttribute("data-ready")) {
+        // Paint the dots before building the new geometry. Warm one frame,
+        // then hold the simulation so the laptop opens during the reveal.
+        if (!motion.matches && !revealAt.current) {
+          revealAt.current = now + 460;
+          prev = now;
+          return;
+        }
+        if (previousState && key === d.id) {
+          if (!motion.matches && now < revealAt.current) {
+            prev = now;
+            return;
+          }
+          el.dataset.ready = "";
+          revealAt.current = 0;
+        }
+      }
       // While the editor covers the model, keep the last frame unless a
       // resize, device change or live status change needs a fresh one.
       if (
@@ -140,10 +166,10 @@ export default function Machine({
         speed = 0;
         load = 0;
         last = 0;
-        entered = 0;
+        rig.rotation.set(rotation.current.pitch, rotation.current.yaw, 0);
       }
       const active = state === "online" || state === "late";
-      const still = motion.matches || !!onReady;
+      const still = motion.matches;
       const level = (d.metrics?.cpu ?? 0) / 100;
       if (last !== d.lastSeen) {
         last = d.lastSeen;
@@ -153,18 +179,13 @@ export default function Machine({
       const target = rotation.current;
       rig.rotation.y += (target.yaw - rig.rotation.y) * blend;
       rig.rotation.x += (target.pitch - rig.rotation.x) * blend;
-      entered = still ? 1 : Math.min(1, entered + dt * 2.3);
-      const entry = (1 - entered) ** 3;
       // Keep the full case in frame when the user turns a long side towards the camera.
       magnification +=
         (zoom.current - magnification) * (still ? 1 : 1 - Math.exp(-dt * 11));
       rig.scale.setScalar(
         model.fit(rig.rotation, halfHeight, halfWidth, distance) *
-          (1 - 0.18 * entry) *
           magnification,
       );
-      rig.position.y = -0.68 * entry;
-      rig.position.x = 0.77 * entry;
       dim += ((active ? 1 : 0) - dim) * blend;
       load += (level - load) * blend;
       const angularSpeed = state === "late" ? 0.67 : 1.15 + load * 8;
@@ -194,7 +215,6 @@ export default function Machine({
         previousState === signature &&
         (still ||
           (!active &&
-            entered === 1 &&
             speed < 0.01 &&
             dim < 0.005 &&
             Math.abs(zoom.current - magnification) < 0.001 &&
@@ -228,6 +248,9 @@ export default function Machine({
         halfHeight * 2,
       );
       renderer.render(scene, camera);
+      // Slow shader compilation must leave time for the sweep to be visible.
+      if (revealAt.current)
+        revealAt.current = Math.max(revealAt.current, performance.now() + 220);
       canvas.dataset.zoom = magnification.toFixed(2);
       canvas.dataset.state = state;
       canvas.dataset.model = d.type;

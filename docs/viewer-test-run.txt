@@ -1,0 +1,46 @@
+Device Monitor  /  Shimmer and viewer tilt
+29 December 2026  /  Selected local test results
+
+npm run test:all  /  exit 0
+ ✓ tests/api.test.js (37 tests) 820ms
+      Tests  37 passed (37)
+   Duration  1.83s (transform 78ms, setup 0ms, collect 480ms, tests 820ms, environment 0ms, prepare 192ms)
+ ✓ tests/integration.test.js (9 tests) 58656ms
+      Tests  9 passed (9)
+   Duration  60.46s (transform 62ms, setup 0ms, collect 1.14s, tests 58.66s, environment 0ms, prepare 259ms)
+  26 passed (2.2m)
+│                requests │                19 │                0 │
+│              assertions │                33 │                0 │
+│ total run duration: 11.9s                                      │
+
+npm run test:acceptance  /  final viewer timing  /  exit 0
+  ok  1 tests\dashboard.spec.js:9:1 › login only, incorrect credentials, refresh, logout and session invalidation across tabs (7.5s)
+  ok  2 tests\dashboard.spec.js:40:3 › login zooms once after the model is ready and keeps the selected theme (11.0s)
+  ok  3 tests\dashboard.spec.js:40:3 › mobile login skips the zoom with reduced motion (2.0s)
+  ok  4 tests\dashboard.spec.js:122:1 › persists the theme and renders distinct models after resizing with reduced motion (4.2s)
+  ok  5 tests\dashboard.spec.js:161:1 › connects a server from a pasted link, lists its targets, and disconnects on mobile (3.4s)
+  ok  6 tests\dashboard.spec.js:188:1 › directly imports live CPU and RAM, then cancels and confirms removal (4.7s)
+  ok  7 tests\dashboard.spec.js:227:1 › filter inventory, inspect capacities and switch devices (2.9s)
+  ok  8 tests\dashboard.spec.js:245:1 › creates a simulator with configured hardware and reloads its stored record (2.6s)
+  ok  9 tests\dashboard.spec.js:264:1 › imports a demo Prometheus series and opens history without changing selection (2.7s)
+  ok 10 tests\dashboard.spec.js:322:1 › SR–02 display, fans and zoom follow the simulated server in both themes (10.4s)
+  ok 11 tests\dashboard.spec.js:378:1 › SR–02 keyboard controls, mobile fit and reduced motion (1.5s)
+  ok 12 tests\dashboard.spec.js:409:1 › live fan, light, readings and history follow the same outage and recovery (10.3s)
+  ok 13 tests\dashboard.spec.js:472:1 › reduced motion, keyboard rotation and readable graphics at mobile width (1.8s)
+  ok 14 tests\dashboard.spec.js:509:1 › keeps controls usable when WebGL is unavailable (1.3s)
+  ok 15 tests\dashboard.spec.js:522:1 › recovers the live snapshot after a browser connection loss (2.0s)
+  ok 16 tests\dashboard.spec.js:537:1 › duplicate names leave the form editable and do not create a second row (2.3s)
+  ok 17 tests\dashboard.spec.js:552:1 › a graph service interruption leaves the live status intact and retries (5.6s)
+  ok 18 tests\dashboard.spec.js:567:1 › Graphs opens first, Values survives live updates and selection, reload restores Graphs (5.2s)
+  ok 19 tests\dashboard.spec.js:585:1 › LT–03 folds and wakes on recovery, MC–04 starts its turbine and stops again (19.9s)
+  ok 20 tests\dashboard.spec.js:641:1 › Cancel, Escape and an unchanged name animate out without a write (4.0s)
+  ok 21 tests\dashboard.spec.js:683:1 › rename acknowledges a slow save immediately and animates confirmation only after success (3.2s)
+  ok 22 tests\dashboard.spec.js:722:1 › rename unfolds, cancels, handles conflicts and confirms the new label across reload (5.2s)
+  ok 23 tests\dashboard.spec.js:768:1 › the viewer shimmers before revealing the selected model and cancels stale reveals (7.9s)
+  ok 24 tests\dashboard.spec.js:823:1 › the viewer tilts on hover and levels for dragging, controls, exit and reduced motion (5.3s)
+  ok 25 tests\dashboard.spec.js:852:1 › device hover, search dissolve, shimmer, tilt and number pops work in both views (3.5s)
+  ok 26 tests\dashboard.spec.js:906:1 › reduced motion skips tilt, dissolve, number pops and label animations on mobile (1.6s)
+  26 passed (2.2m)
+│                requests │                19 │                0 │
+│              assertions │                33 │                0 │
+│ total run duration: 11.3s                                      │

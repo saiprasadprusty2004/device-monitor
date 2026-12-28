@@ -451,7 +451,7 @@ dialog {
     radial-gradient(#deded942 0.73px, transparent 1px) center/16px 16px,
     radial-gradient(ellipse at 48% 44%, #3d413d, #191b1a 65%, #111212 98%);
 }
-.studioView .machine {
+.studioView :is(.machine, .loading) {
   inset: 91px 0 43px;
 }
 .studioView .deviceHeading {
@@ -580,7 +580,7 @@ dialog {
   .studioView .deviceHeading::before {
     display: none;
   }
-  .studioView .machine {
+  .studioView :is(.machine, .loading) {
     inset: 80px 0 50px;
   }
 }
@@ -592,7 +592,7 @@ dialog {
   .studioView:has(.pulseControl) .deviceHeading {
     max-width: calc(100% - 72px);
   }
-  .studioView .machine {
+  .studioView :is(.machine, .loading) {
     inset: 75px 0 99px;
   }
   .modelZoom {

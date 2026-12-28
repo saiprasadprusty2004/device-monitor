@@ -133,6 +133,36 @@
   grid-template-columns: minmax(0, 1fr);
 }
 @media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .tiltViewer .studioView {
+    transition:
+      transform 520ms cubic-bezier(0.18, 0.86, 0.24, 1),
+      box-shadow 390ms,
+      border-color 350ms;
+  }
+  .tiltViewer.tracking .studioView {
+    transform: perspective(1350px) translateY(-2px) rotateX(var(--pitch))
+      rotateY(var(--yaw));
+    box-shadow:
+      0 16px 30px -15px #10120c4a,
+      0 4px 12px -6px #10120c26;
+    border-color: color-mix(in srgb, var(--orange) 20%, var(--line));
+    transition-duration: 160ms, 250ms, 250ms;
+  }
+  .tiltViewer .grid::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    opacity: 0;
+    background: radial-gradient(
+      ellipse 50% 75% at var(--light-x) var(--light-y),
+      #ffad7024,
+      transparent
+    );
+    transition: opacity 320ms;
+  }
+  .tiltViewer.tracking .grid::after {
+    opacity: 1;
+  }
   .tiltCard .reading {
     position: relative;
     transition:
@@ -203,9 +233,68 @@
   }
 }
 
-/* A wave of dots runs only while the requested resource is pending. */
-.studioView:has(canvas[data-model], .fallback) .loading {
+/* The shimmer keeps moving if the first WebGL draw takes longer than a sweep. */
+.studioView:has(.fallback) .loading {
   display: none;
+}
+.machine:not([data-ready]) canvas {
+  opacity: 0;
+}
+.machine[data-ready] canvas {
+  animation: revealDevice 570ms cubic-bezier(0.2, 0.76, 0.25, 1) backwards;
+}
+@keyframes revealDevice {
+  0%,
+  9% {
+    opacity: 0;
+    transform: translateY(9px) scale(0.94);
+  }
+  100% {
+    opacity: 1;
+    transform: none;
+  }
+}
+.studioView .loading {
+  mask-image:
+    radial-gradient(circle, black 1.1px, transparent 1.4px),
+    radial-gradient(ellipse 46% 51%, black 34%, transparent);
+  mask-size:
+    6px 6px,
+    100% 100%;
+  mask-composite: intersect;
+}
+/* Move the light behind a stationary dot matrix so the compositor can
+   continue the sweep while Three.js assembles the next device. */
+.studioView .loading::before {
+  mask: none;
+  background:
+    radial-gradient(ellipse 28% 47% at 43% 48%, var(--orange), transparent),
+    radial-gradient(ellipse 22% 40% at 61% 62%, var(--muted), transparent);
+  animation: deviceWave 900ms ease-in-out -110ms infinite alternate;
+}
+@keyframes deviceWave {
+  0% {
+    transform: translate3d(-33%, 7%, 0) scale(0.8, 0.68);
+    opacity: 0.46;
+  }
+  45% {
+    transform: translate3d(-2%, -4%, 0) scale(1, 1.05);
+    opacity: 0.92;
+  }
+  100% {
+    transform: translate3d(40%, 8%, 0) scale(0.93, 0.72);
+    opacity: 0.46;
+  }
+}
+.studioView:has(.machine[data-ready]) .loading {
+  opacity: 0;
+  visibility: hidden;
+  transition:
+    opacity 230ms ease-out,
+    visibility 0s 230ms;
+}
+.studioView:has(.machine[data-ready]) .loading::before {
+  animation-play-state: paused;
 }
 .shimmer {
   isolation: isolate;

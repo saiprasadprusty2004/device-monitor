@@ -22,7 +22,7 @@ import {
 } from "lucide-react";
 import { api, useLive, lock, type Device } from "./api";
 import { Telemetry } from "./Telemetry";
-import { StateText } from "./Motion";
+import { StateText, TiltViewer } from "./Motion";
 import { dissolve } from "./dissolve";
 import { AddDevice } from "./AddDevice";
 import { RemoveDialog, RenameDialog, ThemeSwitch } from "./DeviceControls";
@@ -363,10 +363,7 @@ function App({ onReady }: { onReady?: () => void }) {
         </aside>
         {d && (
           <div className="detail">
-            <section
-              className={"stage studioView " + status}
-              aria-label="Selected device"
-            >
+            <TiltViewer status={status}>
               <div className="grid" aria-hidden="true" />
               <span className="modelTag">{modelNumber[d.type]}</span>
               <div className="deviceHeading">
@@ -428,9 +425,7 @@ function App({ onReady }: { onReady?: () => void }) {
                   {d.paused ? "Resume" : "Pause"} heartbeat
                 </button>
               )}
-              <div className="loading shimmer" aria-hidden="true">
-                Loading model…
-              </div>
+              <div className="loading shimmer" key={d.id} aria-hidden="true" />
               <Suspense fallback={null}>
                 <Machine
                   device={d}
@@ -517,7 +512,7 @@ function App({ onReady }: { onReady?: () => void }) {
                   Drag to rotate
                 </div>
               </div>
-            </section>
+            </TiltViewer>
             <Telemetry device={d} connected={connected} />
             <Events device={d} key={d.id} />
           </div>
