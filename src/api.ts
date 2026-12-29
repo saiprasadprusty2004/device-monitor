@@ -17,6 +17,7 @@ export type Device = {
   job?: string;
   instance?: string;
   step?: number;
+  failedScrapes?: number;
   cores: number | null;
   vram: number | null;
   ram: number | null;

@@ -96,7 +96,9 @@ The dashboard saves up to eight links in PostgreSQL. It encrypts tokens with AES
 
 The server needs read access to the [Prometheus HTTP API](https://prometheus.io/docs/prometheus/latest/querying/api/) for active targets, instant queries and range queries. Import selects an existing scrape target. It does not install an exporter or modify a remote Prometheus configuration.
 
-For a real device, status comes from scrape health. **Offline** means a failed scrape. **Unknown** means the source or its status cannot be verified. An exporter or network failure can make a running device look offline. Real targets have no pause button. The server polls every three seconds, independently of dashboard tabs. If the entire monitor goes down, an independent monitor is needed to detect that outage.
+For an imported device, Prometheus checks whether it can collect metrics from the exporter. The first two failed scrapes show **Signal late** with a counter and the last available readings. The third consecutive failure shows **Offline**, clears current readings and records one outage. A successful scrape restores **Online** and resets the counter. A short interruption that clears before the third failure creates no outage event. Missing samples leave gaps in the graphs.
+
+**Unknown** means the server could not verify the target's health. An exporter or network failure can make a running VM appear offline. Real targets have no pause button. The backend checks Prometheus independently of open tabs, every three seconds or sooner for faster targets. If the entire monitor goes down, an independent monitor is needed to detect that outage.
 
 ## How it works
 

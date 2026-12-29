@@ -1,5 +1,24 @@
 # Testing Device Monitor
 
+## Prometheus warning and outage checks on 29 December 2026
+
+All **77 automated tests** and **33 Postman assertions** passed in `npm run test:all`. This included 42 Vitest and Supertest checks, 9 Docker integration tests and 26 Playwright tests in Chrome. Newman ran 19 requests. [Read the selected test output](docs/prometheus-test-run.txt).
+
+I tested the change locally with PostgreSQL, Prometheus and a Linux Node Exporter in disposable Docker containers. Only the test exporter was paused. No test stopped the Oracle exporter or changed the hosted dashboard.
+
+| Observation in Chrome | Dashboard result |
+| --- | --- |
+| First recorded failure | The heading and sidebar showed **Signal late**. The 3D server turned amber and the counter showed **1/3**. |
+| Second failure | **2/3** appeared. The last readings stayed at 41.7% CPU and 1.35 GiB RAM in the API. |
+| Third consecutive failure | The server turned red, the fan stopped and the readings became unavailable. There was one outage event. |
+| First successful scrape | The status returned to **Online** and the counter reset. The activity log showed one recovery. CPU usage may need another sample to calculate its rate. |
+
+In the two-second test, Prometheus recorded `up` values of `1, 0, 0, 0`. The dashboard's three failure timestamps matched those samples. The last good scrape stayed fixed throughout the warning and outage.
+
+I repeated the test locally with the same three-second scrape interval as the Oracle VM. One failure followed by success produced no outage. Three consecutive failures produced one outage, followed by one recovery on the next successful scrape. The Docker integration tests also verified that restarting the API during an outage did not create duplicate events.
+
+To reproduce this locally, import **exporter:9100** and choose **Server**. Select **Graphs → 1 min**. From the project directory run `docker compose pause exporter`, wait for **Offline**, then run `docker compose unpause exporter`. The activity log should contain a single outage followed by recovery. Repeat and unpause after the first warning to check that a short interruption creates no outage.
+
 ## Local 3D viewer checks on 29 December 2026
 
 All **72 automated tests** and **33 Postman assertions** passed in `npm run test:all`. This included 37 Vitest and Supertest API tests, 9 Docker integration tests and 26 Playwright tests in Chrome. After moving the wave to a separate animation layer and adjusting the timing for slower devices, I reran `npm run test:acceptance`. All 26 browser tests and 33 assertions across 19 Newman requests passed again. [Read the selected test output](docs/viewer-test-run.txt).
@@ -128,7 +147,7 @@ Security cases check unauthenticated requests, forged cross-site writes, rejecte
 2. Create a device, stop its signals and wait through the timeout. Restart the API container, confirm the device is still paused, then recover. Check event order and a real gap in the CPU series.
 3. Remove a seeded simulator and restart the app. Confirm the simulator stays archived. Old session cookies must be rejected on every restart.
 4. Import Node Exporter, verify real CPU and memory values and history, check missing GPU, reject simulated controls, restart the API, then remove and reimport the target.
-5. Stop the exporter. Confirm a failed scrape marks the target offline, clears readings and records an outage.
+5. Pause only the test exporter. Check **Signal late**, the last good reading, and no outage event. After the third failed scrape, verify **Offline** and cleared readings. Restart the API during the outage, unpause the exporter and check the event list for a single outage and recovery.
 6. Stop Prometheus. Verify the graph API returns HTTP 503 while simulated heartbeats continue to advance and the real target is marked unknown.
 
 ### Browser

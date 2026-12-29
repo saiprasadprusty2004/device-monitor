@@ -452,9 +452,10 @@ function App({ onReady }: { onReady?: () => void }) {
                       </p>
                       <code>{d.instance}</code>
                       <p>
-                        Prometheus scrapes this target every {d.step}s. A failed
-                        scrape marks it offline. Unknown means scrape health
-                        could not be verified.
+                        Prometheus scrapes this target every {d.step}s. The
+                        first failure shows Signal late. Three consecutive
+                        failures mark it Offline. One success restores Online.
+                        Unknown means scrape health could not be verified.
                       </p>
                       <small>
                         Missing exporter metrics appear as unavailable.
@@ -494,7 +495,9 @@ function App({ onReady }: { onReady?: () => void }) {
                           !connected
                             ? "Signal unconfirmed"
                             : d.source === "target"
-                              ? "Last good scrape"
+                              ? status === "late"
+                                ? `Scrapes missed · ${d.failedScrapes}/3`
+                                : "Last good scrape"
                               : d.paused && status !== "offline"
                                 ? "Heartbeat paused"
                                 : "Last heartbeat"
@@ -502,8 +505,16 @@ function App({ onReady }: { onReady?: () => void }) {
                       />
                     </b>
                     <span>
-                      {!connected || !d.lastSeen ? "—" : ago(now - d.lastSeen)}
-                      {status === "late" ? " · Last known values" : ""}
+                      {d.source === "target" && status === "late"
+                        ? d.metrics && Object.keys(d.metrics).length
+                          ? "Last known values"
+                          : "No current readings"
+                        : !connected || !d.lastSeen
+                          ? "—"
+                          : ago(now - d.lastSeen)}
+                      {d.source !== "target" && status === "late"
+                        ? " · Last known values"
+                        : ""}
                     </span>
                   </div>
                 </div>

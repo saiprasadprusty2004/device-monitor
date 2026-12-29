@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach, vi } from "vitest";
+import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import request from "supertest";
 import { createApp } from "../server/app.js";
 import { Fleet, seeds, problem, readings } from "../server/fleet.js";
@@ -56,6 +56,159 @@ function pulse(paused) {
     .send({ paused })
     .expect(200);
 }
+describe("Prometheus scrape streaks", () => {
+  let monitor, target, device, samples, available;
+  beforeEach(async () => {
+    available = true;
+    samples = [];
+    target = {
+      labels: { job: "linux", instance: "demo:9100" },
+      health: "up",
+      lastScrape: new Date(now).toISOString(),
+      scrapeInterval: "15s",
+    };
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (url) => {
+      const query = new URL(url).searchParams.get("query");
+      if (!available) throw Error("Prometheus unavailable");
+      if (query?.startsWith("up{") && samples === null)
+        throw Error("History unavailable");
+      const data = !query
+        ? { activeTargets: [target] }
+        : query.startsWith("up{")
+          ? { result: [{ values: samples }] }
+          : {
+              result: [
+                { metric: { reading: "cpu" }, value: [now / 1000, "28"] },
+              ],
+            };
+      return Response.json({ status: "success", data });
+    });
+    monitor = targetMonitor(fleet, "http://prometheus:9090");
+    [device] = (await monitor.list()).targets;
+  });
+  afterEach(() => vi.restoreAllMocks());
+  async function poll(health, delta = 15000) {
+    now += delta;
+    target.health = health;
+    target.lastScrape = new Date(now).toISOString();
+    monitor.start();
+    await monitor.stop();
+    return (await http.get("/api/devices/" + device.id).expect(200)).body;
+  }
+  it("counts each failed scrape once, keeps the last readings until three and logs one recovery", async () => {
+    const original = await monitor.add(device);
+    for (const [delta, count] of [
+      [15000, 1],
+      [0, 1],
+      [0, 1],
+      [15000, 2],
+    ]) {
+      expect(await poll("down", delta)).toMatchObject({
+        status: "late",
+        failedScrapes: count,
+        lastSeen: original.lastSeen,
+        metrics: { cpu: 28 },
+      });
+    }
+    expect(events.map((e) => e.kind)).toEqual(["imported"]);
+    for (const delta of [15000, 0, 15000])
+      expect(await poll("down", delta)).toMatchObject({
+        status: "offline",
+        failedScrapes: 3,
+        metrics: null,
+        lastSeen: original.lastSeen,
+      });
+    for (let i = 0; i < 2; i++)
+      expect(await poll("up")).toMatchObject({
+        status: "online",
+        failedScrapes: 0,
+        metrics: { cpu: 28 },
+      });
+    expect(events.map((e) => e.kind)).toEqual([
+      "imported",
+      "offline",
+      "recovered",
+    ]);
+  });
+  it("resets a short warning on success without recording an outage", async () => {
+    await monitor.add(device);
+    await poll("down");
+    await poll("down");
+    expect(await poll("up")).toMatchObject({
+      status: "online",
+      failedScrapes: 0,
+    });
+    expect(await poll("down")).toMatchObject({
+      status: "late",
+      failedScrapes: 1,
+    });
+    expect(events.map((e) => e.kind)).toEqual(["imported"]);
+  });
+  it("uses raw scrape history to catch missed failures and intervening successes", async () => {
+    await monitor.add(device);
+    const start = now / 1000;
+    await poll("down");
+    samples = [
+      [start + 15, "0"],
+      [start + 30, "1"],
+      [start + 45, "0"],
+    ];
+    expect(await poll("down", 30000)).toMatchObject({
+      status: "late",
+      failedScrapes: 1,
+    });
+    samples.push([start + 60, "0"], [start + 75, "0"]);
+    expect(await poll("down", 30000)).toMatchObject({
+      status: "offline",
+      failedScrapes: 3,
+    });
+  });
+  it("counts a failing import once even after repeated requests or a restart", async () => {
+    target.health = "down";
+    samples = null;
+    expect(await monitor.add(device)).toMatchObject({
+      status: "late",
+      failedScrapes: 1,
+      metrics: null,
+      lastSeen: 0,
+    });
+    expect(await monitor.add(device)).toMatchObject({ failedScrapes: 1 });
+    await poll("down");
+    const stored = fleet.device(device.id);
+    Object.assign(stored, { status: "unknown", metrics: null });
+    monitor = targetMonitor(fleet, "http://prometheus:9090");
+    expect(await poll("down", 0)).toMatchObject({
+      status: "late",
+      failedScrapes: 2,
+    });
+    expect(await poll("down")).toMatchObject({
+      status: "offline",
+      failedScrapes: 3,
+    });
+  });
+  it("keeps unverified health separate from a failed scrape or recovery", async () => {
+    await monitor.add(device);
+    await poll("down");
+    available = false;
+    for (let i = 0; i < 3; i++)
+      expect(await poll("down", 0)).toMatchObject({
+        status: "unknown",
+        metrics: null,
+        failedScrapes: 1,
+      });
+    available = true;
+    expect(await poll("down", 0)).toMatchObject({
+      status: "late",
+      failedScrapes: 1,
+    });
+    await poll("down");
+    await poll("down");
+    expect((await poll("unknown")).status).toBe("unknown");
+    expect((await poll("down")).status).toBe("offline");
+    expect(events.map((e) => e.kind)).toEqual(["imported", "offline"]);
+  });
+});
+
 describe("access control", () => {
   it("blocks anonymous inventory, telemetry, live streams and writes", async () => {
     const guest = request(app);

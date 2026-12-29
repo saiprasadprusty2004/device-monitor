@@ -1,5 +1,6 @@
 import { it, expect, beforeAll, afterAll } from "vitest";
 import { setTimeout as sleep } from "node:timers/promises";
+import { execFileSync } from "node:child_process";
 import { startStack } from "./stack.js";
 let stack;
 it("runs the single-container Render build with private Prometheus, discovery, graphs and cloud address restrictions", async () => {
@@ -213,14 +214,52 @@ it("imports a live Linux exporter with real data, range queries and missing GPU"
   expect((await stack.get("targets")).targets[0].id).toBe(id);
   await post("targets/import", { id });
 }, 45000);
-it("detects a failed exporter scrape without simulated readings", async () => {
-  await stack.exporter.stop();
-  await expect
-    .poll(async () => (await stack.get(targetPath)).status, { timeout: 15000 })
-    .toBe("offline");
-  expect((await stack.get(targetPath)).metrics).toBeNull();
-  expect((await stack.get(targetPath + "/events"))[0].kind).toBe("offline");
-}, 30000);
+it("warns on missed scrapes, confirms an outage on three and recovers on the first success", async () => {
+  const exporter = stack.exporter.getId();
+  const observed = [];
+  const read = async () => {
+    const device = await stack.get(targetPath);
+    if (device.lastScrape !== observed.at(-1)?.lastScrape)
+      observed.push(device);
+    return device;
+  };
+  const wait = (status) =>
+    expect
+      .poll(async () => (await read()).status, {
+        timeout: 17000,
+        interval: 150,
+      })
+      .toBe(status);
+  await wait("online");
+  execFileSync("docker", ["pause", exporter]);
+  try {
+    await wait("late");
+    const warning = observed.at(-1);
+    expect(warning.failedScrapes).toBeLessThan(3);
+    expect(warning.metrics.ramUsed).toBeGreaterThan(0);
+    expect(warning.lastSeen).toBeLessThan(warning.lastScrape);
+    expect((await stack.get(targetPath + "/events"))[0].kind).toBe("imported");
+    await wait("offline");
+    const outage = observed.at(-1);
+    expect(outage.failedScrapes).toBe(3);
+    expect(outage.lastSeen).toBe(warning.lastSeen);
+    expect(outage.metrics).toBeNull();
+    expect(outage.lastScrape - outage.lastSeen).toBeGreaterThanOrEqual(5900);
+    await stack.restart();
+    await wait("offline");
+  } finally {
+    execFileSync("docker", ["unpause", exporter]);
+  }
+  await wait("online");
+  expect(observed.at(-1).failedScrapes).toBe(0);
+  expect(observed.at(-1).metrics.ramUsed).toBeGreaterThan(0);
+  const events = await stack.get(targetPath + "/events");
+  expect(events.slice(0, 3).map((e) => e.kind)).toEqual([
+    "recovered",
+    "offline",
+    "imported",
+  ]);
+}, 60000);
 it("returns 503 for Prometheus failure while heartbeats keep running", async () => {
   const before = await stack.get("devices/studio-01");
   await stack.prom.stop();

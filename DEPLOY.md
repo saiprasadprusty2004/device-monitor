@@ -69,7 +69,7 @@ Open [the VM dashboard](http://127.0.0.1:3010) and log in with the VM credential
 
 1. Open [Prometheus targets](http://127.0.0.1:9091/targets). Confirm `docker-linux` is **UP**.
 2. In Device Monitor select **Import from Prometheus → Live targets → exporter:9100**. Enter a display name such as **Oracle VM**, select **Server** and choose **Import device**. Wait for at least two successful scrapes for CPU utilization.
-3. Select **Graphs → 1 min**. In [Prometheus](http://127.0.0.1:9091/graph) run the queries below. Compare the same time window. The UI rounds values and polls every three seconds. On a standard Linux VM the CPU and memory collectors read the kernel’s `/proc` data visible to the exporter. Compare processor count and memory against `nproc` and `free -h` in the VM to confirm scope. The Windows Docker Desktop demo measures Docker’s Linux environment. GPU usage stays unavailable without a GPU exporter.
+3. Select **Graphs → 1 min**. In [Prometheus](http://127.0.0.1:9091/graph) run the queries below. Compare the same time window. The UI rounds values. On a standard Linux VM the CPU and memory collectors read the kernel’s `/proc` data visible to the exporter. Compare processor count and memory against `nproc` and `free -h` in the VM to confirm scope. The Windows Docker Desktop demo measures Docker’s Linux environment. GPU usage stays unavailable without a GPU exporter.
 
 ```promql
 up{job="docker-linux"}
@@ -77,7 +77,7 @@ up{job="docker-linux"}
 (node_memory_MemTotal_bytes{job="docker-linux"} - node_memory_MemAvailable_bytes{job="docker-linux"}) / 1073741824
 ```
 
-4. For an outage demonstration on this VM, run `sudo docker compose stop exporter` in the project directory. Watch the live target change to **Offline** after a failed scrape and dashboard poll. Run `sudo docker compose start exporter` to restore it. This only interrupts data collection. A failed scrape can have other causes, including network loss.
+4. For an outage demonstration on this VM, run `sudo docker compose stop exporter` in the project directory. Watch the live target change to **Signal late** after the first failed scrape and **Offline** after three consecutive failures. Run `sudo docker compose start exporter` to restore it. The next successful scrape returns it to **Online**. This only interrupts data collection. A failed scrape can have other causes, including network loss.
 5. If the whole VM shuts down, its dashboard and Prometheus stop too. Use an independently running monitor for alerts about that VM itself.
 
 ## Private access and public deployment

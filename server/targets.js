@@ -4,6 +4,8 @@ import { problem, validate, view } from "./fleet.js";
 
 import { normalizeSource, sourceRequest, seal, unseal } from "./connections.js";
 
+const FAILURE_LIMIT = 3;
+
 function server(key, url, token, managed = false) {
   const base = url.replace(/\/+$/, "");
   const request = async (path, params) => {
@@ -59,14 +61,14 @@ function server(key, url, token, managed = false) {
           parsed * ({ ms: 0.001, s: 1, m: 60, h: 3600 }[unit] ?? 1) || 15,
         ),
       );
-      const status =
-        t.health === "up"
+      const lastScrape = Math.max(0, Date.parse(t.lastScrape) || 0);
+      const status = !lastScrape
+        ? "unknown"
+        : t.health === "up"
           ? "online"
           : t.health === "down"
-            ? "offline"
+            ? "late"
             : "unknown";
-      const lastSeen =
-        status === "online" ? Math.max(0, Date.parse(t.lastScrape) || 0) : 0;
       const name =
         key === "bundled" && instance === "exporter:9100"
           ? "Docker Linux"
@@ -78,7 +80,8 @@ function server(key, url, token, managed = false) {
         instance,
         name,
         status,
-        lastSeen,
+        lastScrape,
+        lastSeen: status === "online" ? lastScrape : 0,
         step,
       });
     }
@@ -87,10 +90,54 @@ function server(key, url, token, managed = false) {
   return { key, id, discover, request, base, managed };
 }
 
+function targetLabels(t) {
+  return (
+    "job=" + JSON.stringify(t.job) + ",instance=" + JSON.stringify(t.instance)
+  );
+}
+
+// A poll can span multiple scrapes. An instant query with a range selector
+// returns actual samples, unlike query_range which can repeat the same value.
+async function failedScrapes(s, t, previous) {
+  const count =
+    previous.failedScrapes ?? (previous.offline ? FAILURE_LIMIT : 0);
+  if (t.lastScrape === previous.lastScrape) return count;
+  const next = Math.min(FAILURE_LIMIT, count + 1);
+  const elapsed = t.lastScrape - (previous.lastScrape ?? 0);
+  if (elapsed < 1.5 * t.step * 1000) return next;
+
+  try {
+    const { result } = await s.request("query", {
+      query: "up{" + targetLabels(t) + "}[" + 4 * t.step + "s]",
+      time: t.lastScrape / 1000,
+    });
+    if (result.length !== 1) return next;
+    const samples = [...new Map(result[0].values)];
+    const latest = samples.at(-1);
+    if (
+      !latest ||
+      Math.round(latest[0] * 1000) !== t.lastScrape ||
+      latest[1] !== "0"
+    )
+      return next;
+    let failures = 0;
+    for (let i = samples.length - 1; i >= 0; i--) {
+      const [, value] = samples[i];
+      if (value === "1") return failures;
+      if (value !== "0") return next;
+      if (++failures === FAILURE_LIMIT) return FAILURE_LIMIT;
+    }
+    return Math.max(next, failures);
+  } catch {
+    // A restricted proxy may expose target health without raw up history.
+    // Count only the distinct failure we actually observed.
+    return next;
+  }
+}
+
 // Aggregate to one series per reading, including on multi-core and multi-GPU hosts.
 function expression(t, history) {
-  const labels =
-    "job=" + JSON.stringify(t.job) + ",instance=" + JSON.stringify(t.instance);
+  const labels = targetLabels(t);
   const idle = "{" + labels + ',mode="idle"}';
   const period = "[" + Math.max(10, 4 * t.step) + "s]";
   const count =
@@ -260,12 +307,31 @@ export function targetMonitor(fleet, url, external, token, saved = []) {
   }
   const find = (t) =>
     servers.find((s) => s.key === t.server && s.id(t.job, t.instance) === t.id);
-  async function read(t) {
-    if (t?.status !== "online") return { metrics: null };
+  async function read(t, previous = {}) {
+    if (!t || t.status === "unknown")
+      return { status: "unknown", metrics: null };
+    if (t.status === "late") {
+      const failures = await failedScrapes(find(t), t, previous);
+      const offline = failures >= FAILURE_LIMIT;
+      return {
+        status: offline ? "offline" : "late",
+        offline,
+        lastScrape: t.lastScrape,
+        failedScrapes: failures,
+        metrics: offline ? null : (previous.metrics ?? null),
+      };
+    }
+    const health = {
+      status: "online",
+      offline: false,
+      lastSeen: t.lastSeen,
+      lastScrape: t.lastScrape,
+      failedScrapes: 0,
+    };
     try {
-      return await measure(find(t), t);
+      return { ...health, ...(await measure(find(t), t)) };
     } catch {
-      return { metrics: null };
+      return { ...health, metrics: null };
     }
   }
   async function add(data) {
@@ -298,7 +364,8 @@ export function targetMonitor(fleet, url, external, token, saved = []) {
           source: "target",
           visible: true,
           paused: false,
-          offline: t.status === "offline",
+          offline: false,
+          failedScrapes: 0,
           cores: null,
           ram: null,
           vram: null,
@@ -319,26 +386,24 @@ export function targetMonitor(fleet, url, external, token, saved = []) {
     await Promise.all(
       devices.map(async (d) => {
         const t = targets.find((s) => s.id === d.id);
-        const reading = await read(t);
+        if (t && t.status !== "unknown" && t.lastScrape < d.lastScrape) return;
+        const reading = await read(t, d);
         await fleet.write(async () => {
           if (fleet.devices.get(d.id) !== d) return; // Removed or reimported while querying.
-          const status = t?.status ?? "unknown";
-          const offline =
-            status === "unknown" ? d.offline : status === "offline";
           const next = {
             ...d,
             ...reading,
-            status,
-            offline,
-            lastSeen: t?.lastSeen || d.lastSeen,
             step: t?.step ?? d.step,
           };
-          if (offline !== d.offline)
-            await fleet.save(
-              next,
-              offline ? "offline" : "recovered",
-              fleet.clock(),
-            );
+          const event =
+            next.offline === d.offline
+              ? null
+              : next.offline
+                ? "offline"
+                : "recovered";
+          // Persist threshold progress across restarts without writing on every poll.
+          if (event || next.failedScrapes !== d.failedScrapes)
+            await fleet.save(next, event, fleet.clock());
           else fleet.devices.set(d.id, next);
         });
       }),
@@ -362,6 +427,11 @@ export function targetMonitor(fleet, url, external, token, saved = []) {
     disconnect,
     start() {
       const run = () => {
+        // Sample fast targets at their own cadence so a short warning is visible.
+        let seconds = 3;
+        for (const d of fleet.devices.values())
+          if (d.source === "target") seconds = Math.min(seconds, d.step || 3);
+        this.timer = setTimeout(run, seconds * 1000);
         if (!pending)
           pending = poll()
             .catch(() => console.error("Target update failed"))
@@ -370,10 +440,9 @@ export function targetMonitor(fleet, url, external, token, saved = []) {
             });
       };
       run();
-      this.timer = setInterval(run, 3000);
     },
     async stop() {
-      clearInterval(this.timer);
+      clearTimeout(this.timer);
       await pending;
     },
     async history(d, minutes, end) {

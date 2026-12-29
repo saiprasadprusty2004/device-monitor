@@ -47,7 +47,16 @@ Use a unique name of 1–40 characters. Valid types are Workstation, Laptop, Ser
 
 Discovery calls [Prometheus active targets](https://prometheus.io/docs/prometheus/latest/querying/api/#targets) and uses the configured server, job and instance as the identity. Use unique job and instance combinations. A changed server URL or changed labels create a different identity. A live device has `source: "target"`, a server name, job, instance, scrape interval `step` in seconds, and `lastSeen` in milliseconds for the latest observed successful scrape. Zero indicates no observed success. Live targets reject heartbeat controls with 409.
 
-The dashboard polls Prometheus every three seconds. Successful, failed and unverified scrape states map to online, offline and unknown respectively. Unreachable Prometheus, removed targets and unverified targets clear current readings. A successful scrape can still return an empty metrics object if the exporter supplies none of the supported series. Missing capacities are null and missing readings are omitted. A failed scrape clears current readings and creates a gap in the graph.
+The backend polls at the fastest imported target's interval, capped at three seconds and rounded up to whole seconds. For targets, `lastScrape` identifies the last observed attempt in epoch milliseconds. `lastSeen` only advances on success. `failedScrapes` counts consecutive failures up to three. Repeated observations of one timestamp count once. When a poll may have skipped scrapes, the backend checks the target's raw `up` samples. If the source does not expose those samples, it counts only distinct failures observed through the targets API.
+
+| Observation | Status | Readings and events |
+| --- | --- | --- |
+| Successful scrape | `online` | Reset the count. Log recovery only for a confirmed outage. |
+| One or two failed scrapes | `late` | Retain any last known readings. No outage event. |
+| Three or more consecutive failures | `offline` | Clear readings. Log one outage. |
+| Unreachable Prometheus, missing target or unverified health | `unknown` | Clear readings without counting a failure or recovery. |
+
+The dashboard stores counter changes in PostgreSQL. A successful scrape can still return an empty metrics object if the exporter supplies none of the supported series. Missing capacities are null and missing readings are omitted. The graph excludes failed samples even while the numeric display retains last known values.
 
 | Measurement | Exporter series and conversion |
 | --- | --- |

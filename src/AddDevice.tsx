@@ -421,7 +421,10 @@ export function AddDevice({
                         <span>
                           {t.instance}
                           <small>
-                            {t.job} · {t.server} · {t.status}
+                            {t.job} · {t.server} ·{" "}
+                            {t.status === "late"
+                              ? "Last scrape failed"
+                              : t.status}
                           </small>
                         </span>
                         {target?.id === t.id && <Check />}
